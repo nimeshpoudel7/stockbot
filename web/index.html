@@ -196,6 +196,7 @@ details.more[open] summary{margin-bottom:14px}
       <button class="tab" role="tab" data-view="conviction" aria-selected="false">High conviction</button>
       <button class="tab" role="tab" data-view="leaders" aria-selected="false">Leaders 3 months</button>
     </nav>
+    <a class="btn btn-s" id="claudeLink" href="#" style="text-decoration:none">✦ Ask Claude</a>
     <span class="spacer"></span>
     <span class="mood" id="mood" data-regime=""><span class="mood-dot"></span><span class="mood-text">Market: checking…</span></span>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme"></button>
@@ -206,6 +207,32 @@ details.more[open] summary{margin-bottom:14px}
 <!-- ================= TODAY ================= -->
 <section id="view-today" data-view-panel="today">
   <div class="market-line" id="marketLine" hidden><span class="mood-dot"></span><span id="marketText"></span></div>
+
+  <!-- Claude explanations: chat, morning briefing, compare, plain-English alerts.
+       Needs ANTHROPIC_API_KEY in .env (added last); the alert box below
+       still parses plain English without a key. -->
+  <section class="panel" id="claudePanel" style="margin-top:20px">
+    <div class="panel-h"><h2>Ask Claude</h2><span class="mute small" id="claudeStatus">Checking…</span>
+      <span class="spacer" style="flex:1"></span>
+      <a class="btn btn-s" id="claudeFullLink" href="#">Open full chat →</a>
+      <button class="btn btn-s" type="button" id="claudeBriefBtn">Morning briefing</button>
+      <button class="btn btn-s" type="button" id="claudeGradeBtn">Why did the picks work?</button>
+    </div>
+    <div class="panel-b" id="claudeOut" style="white-space:pre-wrap;min-height:1.5em">Ask about today's picks, a ticker, or the scorecard — Claude answers from the scanner's own data, not from memory.</div>
+    <form class="wl-form" id="claudeChatForm" autocomplete="off">
+      <input id="claudeChatInput" placeholder="e.g. Why is the top BUY rated 6.1/10?" maxlength="300">
+      <button class="btn btn-primary" type="submit">Ask</button>
+    </form>
+    <form class="wl-form" id="claudeCompareForm" autocomplete="off">
+      <input id="claudeCompareInput" placeholder="Compare: CRM, FRO" maxlength="30">
+      <button class="btn btn-s" type="submit">Compare</button>
+    </form>
+    <form class="wl-form" id="claudeNlForm" autocomplete="off">
+      <input id="claudeNlInput" placeholder="Alert in plain English: alert me if NVDA drops below $180" maxlength="200">
+      <button class="btn btn-s" type="submit">Make alert</button>
+    </form>
+    <p class="note" id="claudeNlOut" style="padding:0 18px 16px" hidden></p>
+  </section>
 
   <div class="today">
     <div class="panel">
@@ -1177,6 +1204,35 @@ function renderLeaders() {
     : '<div class="note">Starts with the first morning scan: each pick is logged and checked 1 and 3 months later.</div>';
 }
 
+// ------------------------------------------------------------------ Claude
+async function loadClaudeStatus() {
+  try { const s = await api('GET', '/api/claude/status'); $('claudeStatus').textContent = s.configured ? ('Claude ready (' + s.model + ')') : 'Claude not set up — add ANTHROPIC_API_KEY to .env'; }
+  catch (e) { $('claudeStatus').textContent = 'Claude status unavailable'; }
+}
+function claudeShow(r) {
+  $('claudeOut').textContent = r.answer || r.error || 'No answer.';
+}
+async function claudeCall(method, url, body) {
+  $('claudeOut').textContent = 'Asking Claude…';
+  try { claudeShow(await api(method, url, body)); }
+  catch (e) { $('claudeOut').textContent = 'Could not ask Claude: ' + e.message; }
+}
+function bindClaude() {
+  if ($('claudeLink')) $('claudeLink').href = withToken('/claude');
+  if ($('claudeFullLink')) $('claudeFullLink').href = withToken('/claude');
+  $('claudeChatForm').addEventListener('submit', e => { e.preventDefault(); const q = $('claudeChatInput').value.trim(); if (q) claudeCall('POST', '/api/claude/chat', {question: q}); });
+  $('claudeCompareForm').addEventListener('submit', e => { e.preventDefault(); const syms = $('claudeCompareInput').value.split(/[,\s]+/).filter(Boolean); if (syms.length >= 2) claudeCall('POST', '/api/claude/compare', {symbols: syms}); else $('claudeOut').textContent = 'Give 2 or 3 symbols, e.g. CRM, FRO'; });
+  $('claudeBriefBtn').onclick = () => claudeCall('GET', '/api/claude/briefing');
+  $('claudeGradeBtn').onclick = () => claudeCall('GET', '/api/claude/grade');
+  $('claudeNlForm').addEventListener('submit', async e => {
+    e.preventDefault(); const out = $('claudeNlOut'); out.hidden = false; out.textContent = 'Parsing…';
+    try { const r = await api('POST', '/api/claude/parse-alert', {text: $('claudeNlInput').value.trim()});
+      if (r.spec) out.textContent = 'Parsed as: ' + r.spec.type + ' on ' + r.spec.symbol + ' ' + JSON.stringify(r.spec.params) + (r.note ? ' — ' + r.note : '') + '. Create it from the Alerts tab with those values.';
+      else out.textContent = r.error || 'Could not parse that.';
+    } catch (err) { out.textContent = 'Could not parse that: ' + err.message; }
+  });
+}
+
 // ------------------------------------------------------------------ boot
 initTheme('themeBtn', () => { if (CH) CH.theme(); });
 (async function init() {
@@ -1184,7 +1240,7 @@ initTheme('themeBtn', () => { if (CH) CH.theme(); });
   try { await loadMeta(); } catch (e) { toast('Could not reach the bot: ' + e.message, true); return; }
   await loadWatchlist();
   BOOTED = true;
-  bindTools();
+  bindTools(); bindClaude(); loadClaudeStatus();
   loadAlerts(); loadScanner(); loadRegime(); refreshQuotes();
   setInterval(refreshPickPrices, 15000);
   if (!$('view-research').hidden) loadResearch();

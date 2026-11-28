@@ -40,6 +40,8 @@ class Settings:
     ntfy_topic: str = ""           # e.g. "stockbot-x7kq2-alerts"
     ntfy_server: str = "https://ntfy.sh"
     dashboard_token: str = ""   # optional token gate for the dashboard (?token= or Bearer)
+    anthropic_api_key: str = ""  # optional: Claude explanations (claude_ai.py)
+    anthropic_model: str = "claude-haiku-4-5"  # or claude-sonnet-4-5
     dashboard_host: str = "127.0.0.1"  # bind address; 0.0.0.0 on a standalone server
     port: int = 8000
     db_path: str = ""
@@ -61,6 +63,8 @@ class Settings:
             ntfy_topic=os.environ.get("NTFY_TOPIC", "").strip(),
             ntfy_server=os.environ.get("NTFY_SERVER", "https://ntfy.sh").rstrip("/"),
             dashboard_token=os.environ.get("DASHBOARD_TOKEN", "").strip(),
+            anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip(),
+            anthropic_model=os.environ.get("ANTHROPIC_MODEL", "claude-haiku-4-5").strip() or "claude-haiku-4-5",
             dashboard_host=os.environ.get("DASHBOARD_HOST", "127.0.0.1").strip() or "127.0.0.1",
             port=int(os.environ.get("PORT", "8000")),
             db_path=db_path,

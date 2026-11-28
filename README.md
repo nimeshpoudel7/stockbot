@@ -72,6 +72,29 @@ systemctl --user status stockbot
 ```
 Alert state lives in SQLite, so a restart never re-fires an old alert.
 
+## Claude explanations (optional — add the API key LAST)
+
+Claude is an explainer on top of the scanner, never a replacement for it.
+Everything works without it; with it you get, on the dashboard:
+
+- **Ask Claude** chat — answers from today's scanner/scorecard data
+- **Morning briefing** — top buys/sells, what changed, anything risky
+- **Why did the picks work?** — plain-English grading of the Top-10 scorecard
+- **Explain with Claude** on each stock page — trend, levels, verdict, news, risk
+- **Compare** — 2–3 tickers side by side
+- **Alerts in plain English** — type "alert me if NVDA drops below $180";
+  this one works even without a key (rule-based parser), Claude just parses
+  trickier wording better
+
+Setup: get a key at https://console.anthropic.com/ (a Claude Pro
+subscription does NOT include API access; API billing is separate,
+pay-per-use), add `ANTHROPIC_API_KEY=sk-ant-...` to `.env` (optional
+`ANTHROPIC_MODEL=claude-haiku-4-5`, the default, or `claude-sonnet-4-5`),
+restart. `/api/claude/status` reports whether it is ready. Answers are
+capped and cached (10 min chat, 60 min briefing) to keep cost down, and
+Claude is told to use only the data it is given — it says "not in the
+data" rather than inventing a price or a reason. Not financial advice.
+
 ## Alert types (all in the dashboard — create / edit / pause / resume / delete)
 
 | Type | Rule | Evaluated |

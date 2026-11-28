@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1621">
+<title>Ask Claude — Stockbot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+{{BASE_CSS}}
+/* ---- Ask Claude: chat-first, phone-first --------------------------------
+   Unique vs the dashboard: this page is a conversation, not a table.
+   Today at a glance on top (tap a pick to ask about it), one chat thread
+   in the middle, and the composer pinned to the bottom so you can ask
+   while you scroll. Everything Claude says is grounded in the scanner. */
+.ai-hero{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:22px 2px 0}
+.ai-hero h1{font-size:1.6rem;line-height:1.15;letter-spacing:-.02em}
+.ai-hero p{color:var(--ink-2);max-width:62ch;margin-top:6px}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;
+  padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.pill.ready .dot{background:var(--buy);box-shadow:0 0 0 3px var(--buy-bg)}
+.pill.notready .dot{background:var(--amber)}
+.snap{display:flex;gap:10px;overflow-x:auto;padding:14px 2px 4px;scrollbar-width:none}
+.snap::-webkit-scrollbar{display:none}
+.snap-card{flex:0 0 auto;min-width:168px;text-align:left;background:var(--panel);
+  border:1px solid var(--line-soft);border-radius:var(--radius-l);padding:12px 14px;cursor:pointer;color:inherit;font:inherit}
+.snap-card:hover{border-color:var(--amber)}
+.snap-card .tick{font-size:1.15rem}
+.snap-card .rate{font-size:.85rem;color:var(--ink-2);margin-top:2px}
+.snap-card.buy{box-shadow:inset 3px 0 0 var(--buy)}
+.snap-card.sell{box-shadow:inset 3px 0 0 var(--sell)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 2px 0}
+.chip-btn{appearance:none;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:.88rem;cursor:pointer}
+.chip-btn:hover{border-color:var(--amber);color:var(--amber-text)}
+.chat{margin-top:18px;display:flex;flex-direction:column;gap:12px;min-height:220px}
+.msg{max-width:82%;padding:12px 15px;border-radius:var(--radius-l);line-height:1.55;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:var(--amber);color:var(--amber-ink);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line-soft);border-bottom-left-radius:4px}
+.msg.ai .who{display:block;font-size:.74rem;color:var(--amber-text);font-weight:600;margin-bottom:4px;letter-spacing:.02em}
+.msg.typing{display:inline-flex;gap:5px;align-items:center}
+.msg.typing i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:blink 1s infinite}
+.msg.typing i:nth-child(2){animation-delay:.18s}.msg.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+@media (max-width:760px){.tools{grid-template-columns:1fr}.msg{max-width:92%}}
+.tool{padding:16px 18px}
+.tool h3{margin-bottom:4px}
+.tool p{color:var(--ink-2);font-size:.9rem;margin-bottom:12px}
+.tool .row{display:flex;gap:8px}
+.tool input{flex:1;min-width:0}
+.tool .out{margin-top:12px;font-size:.92rem;white-space:pre-wrap;color:var(--ink-2)}
+.composer{position:sticky;bottom:0;margin-top:18px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--bg) 30%)}
+.composer form{display:flex;gap:8px}
+.composer input{flex:1;min-height:48px;border-radius:999px;padding:0 18px;font-size:1rem}
+.setup{margin-top:18px;padding:14px 18px;font-size:.9rem;color:var(--ink-2)}
+.setup code{background:var(--panel-2);padding:1px 6px;border-radius:5px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" id="backLink" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1A1404" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Stockbot</a>
+  <span class="spacer"></span>
+  <span class="pill notready" id="statusPill"><span class="dot"></span><span id="statusText">Checking Claude…</span></span>
+  <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme"></button>
+</div></header>
+
+<main class="shell">
+  <div class="ai-hero">
+    <div style="flex:1;min-width:260px">
+      <h1>Ask Claude about your stocks.</h1>
+      <p>Not a search box — a conversation grounded in <b>your</b> scanner: today's picks, ratings, levels, news and the live scorecard. Tap a pick below, or just ask.</p>
+    </div>
+    <button class="btn btn-quiet btn-s" type="button" id="clearBtn">Clear chat</button>
+  </div>
+
+  <div class="snap" id="snap" aria-label="Today at a glance"></div>
+
+  <div class="chips" id="chips">
+    <button class="chip-btn" type="button" data-q="morning">☀️ Morning briefing</button>
+    <button class="chip-btn" type="button" data-q="grade">📊 Why did the picks work?</button>
+    <button class="chip-btn" type="button" data-q="topbuy">🏆 Explain the top BUY</button>
+    <button class="chip-btn" type="button" data-q="risk">⚠️ What's risky today?</button>
+    <button class="chip-btn" type="button" data-q="news">📰 Summarise today's news</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="tools">
+    <section class="panel tool">
+      <h3>Compare stocks</h3>
+      <p>Two or three tickers, side by side — rating, trend, sentiment, risk.</p>
+      <form class="row" id="compareForm"><input id="compareInput" placeholder="CRM, FRO" maxlength="30" autocomplete="off"><button class="btn btn-primary" type="submit">Compare</button></form>
+      <div class="out" id="compareOut"></div>
+    </section>
+    <section class="panel tool">
+      <h3>Alert in plain English</h3>
+      <p>Type it like you'd say it. Works even before the Claude key is added.</p>
+      <form class="row" id="nlForm"><input id="nlInput" placeholder="Alert me if NVDA drops below $180" maxlength="200" autocomplete="off"><button class="btn btn-primary" type="submit">Make alert</button></form>
+      <div class="out" id="nlOut"></div>
+    </section>
+  </div>
+
+  <div class="panel setup" id="setupBox" hidden>
+    <b>Claude isn't set up yet.</b> Answers above will say so until you add the key — everything else on this page (today's picks, the alert parser) already works.
+    Get a key at console.anthropic.com, add <code>ANTHROPIC_API_KEY=sk-ant-...</code> to <code>.env</code> on the server, restart the bot. A Claude Pro subscription does not include API access.
+  </div>
+
+  <div class="composer">
+    <form id="chatForm" autocomplete="off">
+      <input id="chatInput" placeholder="Ask about a pick, a ticker, or today…" maxlength="300" autocomplete="off">
+      <button class="btn btn-primary" type="submit" style="border-radius:999px;padding:0 20px">Ask</button>
+    </form>
+  </div>
+</main>
+
+<script>
+{{COMMON_JS}}
+const chatEl = $('chat');
+let history = [];
+try { history = JSON.parse(localStorage.getItem('sb-claude-history') || '[]'); } catch (e) { history = []; }
+function saveHistory() { try { localStorage.setItem('sb-claude-history', JSON.stringify(history.slice(-30))); } catch (e) {} }
+function addMsg(role, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  d.innerHTML = role === 'ai' ? '<span class="who">Claude · from your scanner</span>' + esc(text) : esc(text);
+  chatEl.appendChild(d); d.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  return d;
+}
+function renderHistory() {
+  chatEl.innerHTML = '';
+  if (!history.length) addMsg('ai', "Hi — I'm reading today's scanner right now. Ask me why a pick is rated the way it is, what's risky, or tap a pick above.");
+  else history.forEach(m => addMsg(m.role, m.text));
+}
+async function askChat(question) {
+  addMsg('user', question); history.push({role: 'user', text: question}); saveHistory();
+  const typing = document.createElement('div'); typing.className = 'msg ai typing'; typing.innerHTML = '<i></i><i></i><i></i>';
+  chatEl.appendChild(typing);
+  try {
+    const r = await api('POST', '/api/claude/chat', {question});
+    typing.remove();
+    const text = r.answer || r.error || 'No answer.';
+    addMsg('ai', text); history.push({role: 'ai', text}); saveHistory();
+  } catch (e) { typing.remove(); addMsg('ai', 'Could not ask Claude: ' + e.message); }
+}
+async function askGet(question, url) {
+  addMsg('user', question); history.push({role: 'user', text: question}); saveHistory();
+  const typing = document.createElement('div'); typing.className = 'msg ai typing'; typing.innerHTML = '<i></i><i></i><i></i>';
+  chatEl.appendChild(typing);
+  try {
+    const r = await api('GET', url);
+    typing.remove();
+    const text = r.answer || r.error || 'No answer.';
+    addMsg('ai', text); history.push({role: 'ai', text}); saveHistory();
+  } catch (e) { typing.remove(); addMsg('ai', 'Could not ask Claude: ' + e.message); }
+}
+async function loadStatus() {
+  try {
+    const s = await api('GET', '/api/claude/status');
+    const pill = $('statusPill');
+    pill.classList.toggle('ready', !!s.configured); pill.classList.toggle('notready', !s.configured);
+    $('statusText').textContent = s.configured ? 'Claude ready · ' + s.model : 'Claude not set up yet';
+    $('setupBox').hidden = !!s.configured;
+  } catch (e) { $('statusText').textContent = 'Claude status unavailable'; }
+}
+async function loadSnap() {
+  try {
+    const s = await api('GET', '/api/scanner');
+    const top = s.top10 || s.morning || {};
+    const picks = [...(top.buys || top.BUY || []), ...(top.sells || top.SELL || [])].slice(0, 6);
+    const el = $('snap');
+    if (!picks.length) { el.innerHTML = '<p class="mute small" style="padding:8px 4px">No scan yet today — ask Claude about your watchlist instead.</p>'; return; }
+    el.innerHTML = '';
+    picks.forEach(p => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'snap-card ' + (p.side === 'SELL' ? 'sell' : 'buy');
+      b.innerHTML = '<span class="tick">' + esc(p.symbol) + '</span><div class="rate">' + esc(p.side || '') + ' · ' + esc(p.rating || p.score || '') + '</div><div class="rate">' + esc(p.price != null ? fmtP(p.price) : '') + '</div>';
+      b.onclick = () => askTicker(p.symbol);
+      el.appendChild(b);
+    });
+  } catch (e) { $('snap').innerHTML = ''; }
+}
+async function askTicker(sym) {
+  addMsg('user', 'Explain ' + sym + ' in plain English'); history.push({role: 'user', text: 'Explain ' + sym + ' in plain English'}); saveHistory();
+  const typing = document.createElement('div'); typing.className = 'msg ai typing'; typing.innerHTML = '<i></i><i></i><i></i>'; chatEl.appendChild(typing);
+  try { const r = await api('GET', '/api/claude/ticker/' + encodeURIComponent(sym)); typing.remove(); const t = r.answer || r.error || 'No answer.'; addMsg('ai', t); history.push({role: 'ai', text: t}); saveHistory(); }
+  catch (e) { typing.remove(); addMsg('ai', 'Could not ask Claude: ' + e.message); }
+}
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); const q = $('chatInput').value.trim(); if (!q) return; $('chatInput').value = ''; askChat(q); });
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  const q = b.dataset.q;
+  if (q === 'morning') askGet('Give me the morning briefing', '/api/claude/briefing');
+  else if (q === 'grade') askGet('Why did the picks work or fail so far?', '/api/claude/grade');
+  else if (q === 'topbuy') askChat('Explain the top BUY pick in plain English');
+  else if (q === 'risk') askChat("What's risky in my watchlist today?");
+  else if (q === 'news') askChat("Summarise today's news for my top picks");
+});
+$('compareForm').addEventListener('submit', async e => {
+  e.preventDefault(); const out = $('compareOut'); out.textContent = 'Comparing…';
+  const syms = $('compareInput').value.split(/[,\s]+/).filter(Boolean);
+  if (syms.length < 2) { out.textContent = 'Give 2 or 3 symbols, e.g. CRM, FRO'; return; }
+  try { const r = await api('POST', '/api/claude/compare', {symbols: syms}); out.textContent = r.answer || r.error || 'No answer.'; }
+  catch (err) { out.textContent = 'Could not compare: ' + err.message; }
+});
+$('nlForm').addEventListener('submit', async e => {
+  e.preventDefault(); const out = $('nlOut'); out.textContent = 'Parsing…';
+  try { const r = await api('POST', '/api/claude/parse-alert', {text: $('nlInput').value.trim()});
+    out.textContent = r.spec ? ('Parsed as: ' + r.spec.type + ' on ' + r.spec.symbol + ' ' + JSON.stringify(r.spec.params) + (r.note ? ' — ' + r.note : '') + '. Create it from the Alerts tab with those values.') : (r.error || 'Could not parse that.');
+  } catch (err) { out.textContent = 'Could not parse that: ' + err.message; }
+});
+$('clearBtn').onclick = () => { history = []; saveHistory(); renderHistory(); };
+$('backLink').href = withToken('/');
+initTheme('themeBtn');
+renderHistory(); loadStatus(); loadSnap();
+</script>
+</body>
+</html>

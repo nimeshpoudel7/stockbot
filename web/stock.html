@@ -212,8 +212,9 @@ details.checked li b{color:var(--ink-2);font-weight:500}
   <div class="layout">
     <div class="col">
       <section class="panel" aria-labelledby="vTitle">
-        <div class="panel-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 id="vTitle">Scanner verdict</h2><span class="upd" id="vUpd"></span></div>
+        <div class="panel-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 id="vTitle">Scanner verdict</h2><span class="upd" id="vUpd"></span><span style="flex:1"></span><button class="btn btn-s" type="button" id="claudeExplainBtn">Explain with Claude</button></div>
         <div class="panel-b" id="verdictCard"><div class="skeleton"></div></div>
+        <div class="panel-b" id="claudeExplainOut" style="white-space:pre-wrap" hidden></div>
       </section>
 
       <section class="panel">
@@ -817,6 +818,11 @@ async function load() {
   renderStock(d);
   renderFund(d.fundamentals, p.last);
   renderSent(d.sentiment || {});
+  $('claudeExplainBtn').onclick = async () => {
+    const out = $('claudeExplainOut'); out.hidden = false; out.textContent = 'Asking Claude…';
+    try { const r = await api('GET', '/api/claude/ticker/' + encodeURIComponent(SYM)); out.textContent = r.answer || r.error || 'No answer.'; }
+    catch (e) { out.textContent = 'Could not ask Claude: ' + e.message; }
+  };
   drawChart();
   loadAnalysis();
   loadModPlan();

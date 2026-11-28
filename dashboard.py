@@ -26,6 +26,7 @@ from alerts import BAR_TYPES, EVENT_TYPES, TICK_TYPES, describe
 from scanner import (SCAN_MORNING_KEY, SCAN_TOP10_KEY, SCAN_WATCH_KEY,
                      SCAN_WATCH_LAST_KEY)
 
+import claude_ai as claude_mod
 import fundamentals
 import scanner as scanner_mod
 import scorecard
@@ -187,6 +188,11 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
     @app.get("/stock", response_class=HTMLResponse)
     def stock_page():
         return STOCK_PAGE
+
+    @app.get("/claude", response_class=HTMLResponse)
+    def claude_page():
+        """Dedicated Claude page: chat-first, not a dashboard panel."""
+        return CLAUDE_PAGE
 
     # ---- PWA install assets (public: no data, no secrets) ---------------
     @app.get("/manifest.webmanifest")
@@ -572,6 +578,108 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
                 "watch_last": _poller(SCAN_WATCH_LAST_KEY),
                 "top10": _poller(SCAN_TOP10_KEY),
                 "scorecard": _scorecard()}
+
+    # ---- Claude explanations (claude_ai.py) ------------------------------
+    # Grounded in the scanner/scorecard data above — Claude explains, it
+    # never invents a pick or a price. Works without a key for the
+    # natural-language alert parser; every other call returns a clear
+    # 503-style payload (not a 500) until ANTHROPIC_API_KEY is set.
+    def _scanner_context():
+        raw = store.poller_get(SCAN_TOP10_KEY)
+        try:
+            top10 = json.loads(raw) if raw else None
+        except (ValueError, TypeError):
+            top10 = None
+        try:
+            card = scorecard.summary(store)
+        except Exception:  # noqa: BLE001
+            card = None
+        return {"top10": top10, "scorecard": card,
+                "watchlist": store.watchlist_all()}
+
+    def _ticker_context(symbol: str) -> dict:
+        symbol = symbol.upper()
+        ctx: dict = {"symbol": symbol, "scan_ref": _scan_ref(symbol)}
+        try:
+            ctx["sentiment"] = sentiment_mod.get_sentiment(store, symbol)
+        except Exception:  # noqa: BLE001
+            ctx["sentiment"] = None
+        try:
+            ctx["news"] = sentiment_mod.get_news(store, symbol)
+        except Exception:  # noqa: BLE001
+            ctx["news"] = None
+        bars, _ok, snap = _live_daily(symbol)
+        if bars:
+            ctx["price"] = {"last_close": bars[-1]["c"],
+                            "live": bool(snap and snap.get("price")),
+                            "live_price": (snap or {}).get("price")}
+        return ctx
+
+    @app.get("/api/claude/status")
+    def api_claude_status():
+        return claude_mod.status()
+
+    @app.post("/api/claude/chat")
+    def api_claude_chat(body: dict):
+        q = str(body.get("question", "")).strip()
+        if not q:
+            raise HTTPException(400, "question required")
+        symbol = str(body.get("symbol", "")).strip().upper() or None
+        ctx = _scanner_context()
+        if symbol:
+            ctx["ticker"] = _ticker_context(symbol)
+        return claude_mod.chat(q, ctx)
+
+    @app.get("/api/claude/ticker/{symbol}")
+    def api_claude_ticker(symbol: str):
+        if not symbol.isalpha() or len(symbol) > 6:
+            raise HTTPException(400, "invalid symbol")
+        return claude_mod.explain_ticker(symbol.upper(), _ticker_context(symbol))
+
+    @app.get("/api/claude/news/{symbol}")
+    def api_claude_news(symbol: str):
+        if not symbol.isalpha() or len(symbol) > 6:
+            raise HTTPException(400, "invalid symbol")
+        try:
+            news = sentiment_mod.get_news(store, symbol.upper())
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(503, str(e))
+        return claude_mod.summarize_news(symbol.upper(), news)
+
+    @app.post("/api/claude/explain-alert/{alert_id}")
+    def api_claude_explain_alert(alert_id: int):
+        a = store.alert_get(alert_id)
+        if not a:
+            raise HTTPException(404, "alert not found")
+        return claude_mod.explain_alert(_serialize(a),
+                                        _ticker_context(a["symbol"]))
+
+    @app.post("/api/claude/compare")
+    def api_claude_compare(body: dict):
+        syms = [str(s).strip().upper() for s in (body.get("symbols") or [])]
+        syms = [s for s in syms if s.isalpha() and len(s) <= 6][:3]
+        if len(syms) < 2:
+            raise HTTPException(400, "give 2 or 3 symbols to compare")
+        return claude_mod.compare(syms, {s: _ticker_context(s) for s in syms})
+
+    @app.get("/api/claude/grade")
+    def api_claude_grade():
+        try:
+            card = scorecard.summary(store)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(503, str(e))
+        return claude_mod.grade_picks(card)
+
+    @app.get("/api/claude/briefing")
+    def api_claude_briefing():
+        return claude_mod.morning_briefing(_scanner_context())
+
+    @app.post("/api/claude/parse-alert")
+    def api_claude_parse_alert(body: dict):
+        text = str(body.get("text", "")).strip()
+        if not text:
+            raise HTTPException(400, "text required")
+        return claude_mod.parse_alert(text)
 
 
     # ---- moderate-risk strategy (separate page/tab) ------------------------
@@ -1038,5 +1146,7 @@ def _page(name: str) -> str:
 HTML_PAGE = _page("index.html")
 STOCK_PAGE = _page("stock.html") if os.path.exists(
     os.path.join(_WEB, "stock.html")) else ""
+CLAUDE_PAGE = _page("claude.html") if os.path.exists(
+    os.path.join(_WEB, "claude.html")) else ""
 
 
