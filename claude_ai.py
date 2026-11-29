@@ -232,17 +232,20 @@ def parse_alert_rule_based(text: str) -> dict | None:
     pct = re.search(r"(\d+(?:\.\d+)?)\s*%", t)
     if not symbol:
         return None
+    # Check the % case FIRST: "drops 5%" must be a -5% day move, not a
+    # $5 price target. The bare-number price regex also matches the "5"
+    # in "5%", so the price branches below would swallow it otherwise.
+    if pct and ("move" in t or "up" in t or "down" in t or "drop" in t or "rise" in t or "fall" in t):
+        sign = -abs(float(pct.group(1))) if any(
+            w in t for w in ("down", "drop", "fall", "falls", "drops")) else abs(float(pct.group(1)))
+        return {"type": "day_pct_change", "symbol": symbol,
+                "params": {"pct": sign}}
     if price and ("below" in t or "under" in t or "drops" in t or "falls" in t):
         return {"type": "price_below", "symbol": symbol,
                 "params": {"target": float(price.group(1))}}
     if price and ("above" in t or "over" in t or "rises" in t or "crosses" in t):
         return {"type": "price_above", "symbol": symbol,
                 "params": {"target": float(price.group(1))}}
-    if pct and ("move" in t or "up" in t or "down" in t or "drop" in t or "rise" in t):
-        sign = -abs(float(pct.group(1))) if any(
-            w in t for w in ("down", "drop", "fall", "falls", "drops")) else abs(float(pct.group(1)))
-        return {"type": "day_pct_change", "symbol": symbol,
-                "params": {"pct": sign}}
     if "52" in t and "high" in t:
         return {"type": "high_52w", "symbol": symbol, "params": {}}
     if "52" in t and "low" in t:
