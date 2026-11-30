@@ -63,7 +63,8 @@ class TestCheapJob(unittest.TestCase):
 
     def test_pages(self):
         html = open("web/index.html").read()
-        self.assertIn('data-view="cheap"', html)
+        self.assertIn('data-view-panel="cheap"', html)
+        self.assertIn("['cheap', ", html)
         self.assertIn("/api/cheap50", html)
         self.assertIn("cheap50", open("web/stock.html").read())
 

@@ -56,6 +56,8 @@
 .composer{position:sticky;bottom:0;margin-top:18px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));
   background:linear-gradient(transparent,var(--bg) 30%)}
 .composer form{display:flex;gap:8px}
+a.tab{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:760px){.composer{bottom:calc(62px + env(safe-area-inset-bottom))}}
 .composer input{flex:1;min-height:48px;border-radius:999px;padding:0 18px;font-size:1rem}
 .setup{margin-top:18px;padding:14px 18px;font-size:.9rem;color:var(--ink-2)}
 .setup code{background:var(--panel-2);padding:1px 6px;border-radius:5px;color:var(--ink)}
@@ -64,6 +66,12 @@
 <body>
 <header class="topbar"><div class="topbar-in">
   <a class="brand" id="backLink" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1A1404" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Stockbot</a>
+  <nav class="tabs" aria-label="Sections">
+    <a class="tab nav-link" data-to="home" href="/#home">Home</a>
+    <a class="tab nav-link" data-to="leaders" href="/#leaders">Strategies</a>
+    <a class="tab nav-link" data-to="today" href="/#today">Market</a>
+    <a class="tab" href="#" aria-selected="true" aria-current="page">✦ Ask Claude</a>
+  </nav>
   <span class="spacer"></span>
   <span class="pill notready" id="statusPill"><span class="dot"></span><span id="statusText">Checking Claude…</span></span>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme"></button>
@@ -81,6 +89,8 @@
   <div class="snap" id="snap" aria-label="Today at a glance"></div>
 
   <div class="chips" id="chips">
+    <button class="chip-btn" type="button" data-q="today">✅ What should I do today?</button>
+    <button class="chip-btn" type="button" data-q="portfolio">💼 Check my portfolio</button>
     <button class="chip-btn" type="button" data-q="morning">☀️ Morning briefing</button>
     <button class="chip-btn" type="button" data-q="grade">📊 Why did the picks work?</button>
     <button class="chip-btn" type="button" data-q="topbuy">🏆 Explain the top BUY</button>
@@ -117,6 +127,12 @@
     </form>
   </div>
 </main>
+<nav class="bottomnav" aria-label="Sections">
+  <a class="tab nav-link" data-to="home" href="/#home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
+  <a class="tab nav-link" data-to="leaders" href="/#leaders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4V10H4zM10 20h4V4h-4zM16 20h4v-7h-4z"/></svg>Strategies</a>
+  <a class="tab nav-link" data-to="today" href="/#today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Market</a>
+  <a class="tab" href="#" aria-selected="true" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Ask Claude</a>
+</nav>
 
 <script>
 {{COMMON_JS}}
@@ -193,7 +209,9 @@ $('chatForm').addEventListener('submit', e => { e.preventDefault(); const q = $(
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
   const q = b.dataset.q;
-  if (q === 'morning') askGet('Give me the morning briefing', '/api/claude/briefing');
+  if (q === 'today') askGet('What should I do today?', '/api/claude/today');
+  else if (q === 'portfolio') askGet('Check my portfolio', '/api/claude/portfolio');
+  else if (q === 'morning') askGet('Give me the morning briefing', '/api/claude/briefing');
   else if (q === 'grade') askGet('Why did the picks work or fail so far?', '/api/claude/grade');
   else if (q === 'topbuy') askChat('Explain the top BUY pick in plain English');
   else if (q === 'risk') askChat("What's risky in my watchlist today?");
@@ -214,6 +232,7 @@ $('nlForm').addEventListener('submit', async e => {
 });
 $('clearBtn').onclick = () => { history = []; saveHistory(); renderHistory(); };
 $('backLink').href = withToken('/');
+document.querySelectorAll('.nav-link').forEach(a => a.href = withToken('/') + '#' + a.dataset.to);
 initTheme('themeBtn');
 renderHistory(); loadStatus(); loadSnap();
 </script>

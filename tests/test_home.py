@@ -163,3 +163,17 @@ class TestNtfyFit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHomePage(unittest.TestCase):
+    def test_four_places_and_home_cards(self):
+        html = open("web/index.html").read()
+        for g in ('data-group="home"', 'data-group="strategies"', 'data-group="market"', 'claude-link'):
+            self.assertIn(g, html)
+        for el in ("view-home", "planGroups", "pfForm", "askForm", "sbList", "wkSend", "subnav"):
+            self.assertIn(f'id="{el}"', html)
+        self.assertNotIn('data-view="', html)          # old 7-tab bar is gone
+        self.assertIn("Short-term ideas", html)        # scanner relabelled under Market
+        claude = open("web/claude.html").read()
+        self.assertIn('data-to="home"', claude)
+        self.assertIn('data-q="today"', claude)

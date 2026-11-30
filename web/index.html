@@ -18,6 +18,130 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 {{BASE_CSS}}
+
+/* ---- Navigation: 4 places + sub-pages ------------------------------- */
+a.tab{text-decoration:none;display:inline-flex;align-items:center}
+.tab.claude-link{color:var(--amber-text)}
+.subnav{display:flex;gap:6px;margin-top:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.subnav::-webkit-scrollbar{display:none}
+.subnav .sub{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--line-soft);
+  background:var(--panel);color:var(--ink-2);text-decoration:none;font-weight:500;font-size:.9rem;white-space:nowrap}
+.subnav .sub:hover{color:var(--ink);border-color:var(--line)}
+.subnav .sub.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot-follow{width:7px;height:7px;border-radius:50%;background:var(--buy)}
+.follow-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 14px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line-soft)}
+.follow-bar .btn{min-height:34px;padding:0 14px}
+.ideas-note{margin-top:18px;padding:12px 16px;border-radius:var(--radius);background:var(--amber-soft);color:var(--ink-2);font-size:.9rem;line-height:1.45}
+.ideas-note b{color:var(--ink)}
+.ideas-note a{color:var(--amber-text);font-weight:600}
+
+/* ---- Home ------------------------------------------------------------ */
+.home-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:26px}
+.eyebrow{margin:0;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-text);font-weight:600}
+.home-title{font-size:clamp(1.5rem,3.2vw,2.1rem);line-height:1.15;margin-top:6px;letter-spacing:-.01em}
+#homeSub{margin-top:6px}
+.home-hero .market-line{margin-top:0;max-width:520px}
+.home-grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;align-items:start;margin-top:20px}
+.home-main,.home-side{display:flex;flex-direction:column;gap:20px;min-width:0}
+@media (max-width:1020px){.home-grid{grid-template-columns:minmax(0,1fr)}}
+.panel-h h2{font-size:1.05rem}
+
+.plan-groups{padding:4px 0}
+.plan-grp{border-top:1px solid var(--line-soft)}
+.plan-grp:first-child{border-top:0}
+.plan-grp summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 18px;min-height:44px}
+.plan-grp summary::-webkit-details-marker{display:none}
+.plan-grp summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+.plan-grp[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.plan-grp .cnt{font-size:.8rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.act{display:inline-flex;align-items:center;justify-content:center;min-width:46px;padding:3px 8px;border-radius:6px;font-size:.72rem;font-weight:700;letter-spacing:.06em;background:var(--panel-2);color:var(--ink-2)}
+.act.buy,.plan-row.buy .act{background:var(--buy-bg);color:var(--buy)}
+.act.sell,.plan-row.sell .act{background:var(--sell-bg);color:var(--sell)}
+.plan-grp summary .act{font-size:.8rem;letter-spacing:.02em;padding:4px 10px}
+.plan-list{list-style:none;margin:0;padding:0 0 6px}
+.plan-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 18px;text-decoration:none;color:inherit;min-height:56px}
+.plan-row:hover{background:var(--panel-2)}
+.pr-main .tick{font-size:1.08rem;margin-right:8px}
+.pr-main .why{font-size:.84rem;color:var(--ink-2);margin-top:2px;line-height:1.4}
+.pr-px{text-align:right}
+.plan-foot{padding:0 18px 14px}
+.plan-foot .note{margin-top:8px}
+
+.claude-answer{margin:0 18px 14px;padding:12px 14px;border-radius:var(--radius);background:var(--amber-soft);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent);font-size:.92rem;line-height:1.55;color:var(--ink)}
+.claude-answer.loading{color:var(--ink-2)}
+.claude-answer .ca-h{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber-text);margin-bottom:6px}
+.claude-answer .ca-b{white-space:pre-wrap}
+.claude-answer .ca-b.err{color:var(--ink-2)}
+.claude-answer .x{appearance:none;border:0;background:none;color:var(--ink-2);font-size:1.2rem;line-height:1;cursor:pointer;width:32px;height:32px;margin:-8px -8px -8px 0;border-radius:6px}
+.claude-answer .x:hover{background:var(--panel-2)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.pf-form{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px 18px;border-top:1px solid var(--line-soft);background:var(--panel-2)}
+.pf-form input,.pf-form select{min-height:40px}
+.pf-actions{grid-column:1 / -1;display:flex;gap:8px}
+@media (max-width:760px){.pf-form{grid-template-columns:1fr 1fr}.pf-form label:first-child{grid-column:1 / -1}}
+#pfWarn .banner{margin:0 18px 10px}
+.warn-banner{padding:10px 14px;border-radius:var(--radius);background:var(--amber-soft);color:var(--ink);font-size:.88rem}
+.pf-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line-soft)}
+.pf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line-soft)}
+.pf-row:last-child{border-bottom:0}
+.pf-link{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 6px 12px 18px;text-decoration:none;color:inherit;min-height:56px}
+.pf-link:hover{background:var(--panel-2)}
+.pf-sym{display:flex;flex-direction:column}
+.pf-sym .tick{font-size:1.08rem}
+.pf-flags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pf-px{text-align:right}
+.pf-why{grid-column:1 / -1;padding:0 18px 12px;font-size:.82rem;color:var(--ink-2);margin-top:-6px}
+.del-btn{appearance:none;border:0;background:none;color:var(--mute);font-size:1.3rem;width:44px;height:44px;border-radius:8px;cursor:pointer;margin-right:6px}
+.del-btn:hover{color:var(--sell);background:var(--sell-bg)}
+@media (max-width:560px){.pf-link{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sym px" "flags flags"}.pf-sym{grid-area:sym}.pf-px{grid-area:px}.pf-flags{grid-area:flags}}
+
+.ask .panel-h{border-bottom:0}
+#claudeStatus{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.ok-dot{width:7px;height:7px;border-radius:50%;background:var(--buy)}
+.ask-form{display:flex;gap:8px;align-items:flex-end;padding:0 18px}
+.ask-form textarea{flex:1;resize:none;min-height:48px;max-height:160px;padding:11px 12px;border-radius:var(--radius);border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.95rem;line-height:1.4}
+.ask-form textarea:focus{outline:2px solid var(--amber);outline-offset:-1px;border-color:transparent}
+.ask-form .btn{min-height:48px;padding:0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 18px 14px}
+.chip-btn{appearance:none;border:1px solid var(--line-soft);background:var(--panel-2);color:var(--ink-2);font:inherit;font-size:.84rem;padding:7px 12px;border-radius:999px;cursor:pointer;min-height:36px}
+.chip-btn:hover{color:var(--ink);border-color:var(--line)}
+.ask .claude-answer{margin-top:0}
+.alert-preview{margin:0 18px 14px;padding:14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--panel-2);font-size:.9rem}
+.ap-h{font-size:.76rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.ap-desc{font-size:1rem;color:var(--ink);margin-bottom:6px}
+.ap-desc .tick{margin-right:4px}
+.ap-actions{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.ap-actions .btn{min-height:40px;padding:0 16px}
+.ap-actions .mute{margin-left:auto}
+.ap-err{color:var(--ink-2)}
+.ap-done{color:var(--buy);font-weight:500}
+.ap-done a{color:var(--amber-text);margin-left:4px}
+.ask-more{display:block;padding:12px 18px;border-top:1px solid var(--line-soft);font-size:.88rem;color:var(--amber-text);text-decoration:none;font-weight:500}
+.ask-more:hover{background:var(--panel-2)}
+
+.sb-list{list-style:none;margin:0;padding:0}
+.sb-list li+li{border-top:1px solid var(--line-soft)}
+.sb-row{display:block;padding:12px 18px;text-decoration:none;color:inherit}
+.sb-row:hover{background:var(--panel-2)}
+.sb-top{display:flex;align-items:center;gap:8px}
+.sb-yr{font-weight:600;font-size:1.02rem}
+.sb-yr .mute{font-weight:400;font-size:.8rem}
+.sb-meta{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--ink-2);margin-top:3px}
+.ev{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.ev.good{background:var(--buy)} .ev.warn{background:var(--amber)}
+.wk-text{white-space:pre-wrap;font:inherit;font-size:.86rem;line-height:1.5;background:var(--panel-2);border-radius:var(--radius);padding:12px;margin:0 0 12px;color:var(--ink);max-height:320px;overflow:auto}
+.wk-actions{display:flex;gap:8px;flex-wrap:wrap}
+.wk-actions .btn{min-height:38px}
+@media (max-width:760px){
+  .home-hero{margin-top:18px}
+  .home-hero .market-line{max-width:none;width:100%}
+  .plan-row,.pf-link{padding-left:14px;padding-right:14px}
+  .plan-grp summary{padding:12px 14px}
+}
+@media (max-width:560px){.plan-row{grid-template-columns:minmax(0,1fr) auto}.plan-row .act{display:none}}
+
 /* ---- Today ---------------------------------------------------------- */
 .today{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;margin-top:20px}
 .today > .chart-wrap{grid-column:1 / -1}
@@ -184,20 +308,16 @@ details.more[open] summary{margin-bottom:14px}
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" id="brandLink" href="#today">
+    <a class="brand" id="brandLink" href="#home">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1A1404" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>
       Stockbot
     </a>
     <nav class="tabs" role="tablist" aria-label="Sections">
-      <button class="tab" role="tab" data-view="today" aria-selected="true">Today</button>
-      <button class="tab" role="tab" data-view="alerts" aria-selected="false">Alerts</button>
-      <button class="tab" role="tab" data-view="research" aria-selected="false">Research</button>
-      <button class="tab" role="tab" data-view="moderate" aria-selected="false">Moderate risk</button>
-      <button class="tab" role="tab" data-view="conviction" aria-selected="false">High conviction</button>
-      <button class="tab" role="tab" data-view="leaders" aria-selected="false">Leaders 3 months</button>
-      <button class="tab" role="tab" data-view="cheap" aria-selected="false">Under $50</button>
+      <button class="tab" role="tab" data-group="home" aria-selected="true">Home</button>
+      <button class="tab" role="tab" data-group="strategies" aria-selected="false">Strategies</button>
+      <button class="tab" role="tab" data-group="market" aria-selected="false">Market</button>
+      <a class="tab tab-link claude-link" href="/claude">✦ Ask Claude</a>
     </nav>
-    <a class="btn btn-s" id="claudeLink" href="#" style="text-decoration:none">✦ Ask Claude</a>
     <span class="spacer"></span>
     <span class="mood" id="mood" data-regime=""><span class="mood-dot"></span><span class="mood-text">Market: checking…</span></span>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme"></button>
@@ -205,35 +325,93 @@ details.more[open] summary{margin-bottom:14px}
 </header>
 
 <main class="shell">
-<!-- ================= TODAY ================= -->
-<section id="view-today" data-view-panel="today">
-  <div class="market-line" id="marketLine" hidden><span class="mood-dot"></span><span id="marketText"></span></div>
+<nav class="subnav" id="subnav" aria-label="Section pages" hidden></nav>
 
-  <!-- Claude explanations: chat, morning briefing, compare, plain-English alerts.
-       Needs ANTHROPIC_API_KEY in .env (added last); the alert box below
-       still parses plain English without a key. -->
-  <section class="panel" id="claudePanel" style="margin-top:20px">
-    <div class="panel-h"><h2>Ask Claude</h2><span class="mute small" id="claudeStatus">Checking…</span>
-      <span class="spacer" style="flex:1"></span>
-      <a class="btn btn-s" id="claudeFullLink" href="#">Open full chat →</a>
-      <button class="btn btn-s" type="button" id="claudeBriefBtn">Morning briefing</button>
-      <button class="btn btn-s" type="button" id="claudeGradeBtn">Why did the picks work?</button>
+<!-- ================= HOME ================= -->
+<section id="view-home" data-view-panel="home">
+  <div class="home-hero">
+    <div>
+      <p class="eyebrow" id="homeDate">Today</p>
+      <h1 class="home-title" id="homeHeadline">Loading your plan…</h1>
+      <p class="mute" id="homeSub">From the strategies you follow, updated by the 8:00 AM scan.</p>
     </div>
-    <div class="panel-b" id="claudeOut" style="white-space:pre-wrap;min-height:1.5em">Ask about today's picks, a ticker, or the scorecard — Claude answers from the scanner's own data, not from memory.</div>
-    <form class="wl-form" id="claudeChatForm" autocomplete="off">
-      <input id="claudeChatInput" placeholder="e.g. Why is the top BUY rated 6.1/10?" maxlength="300">
-      <button class="btn btn-primary" type="submit">Ask</button>
-    </form>
-    <form class="wl-form" id="claudeCompareForm" autocomplete="off">
-      <input id="claudeCompareInput" placeholder="Compare: CRM, FRO" maxlength="30">
-      <button class="btn btn-s" type="submit">Compare</button>
-    </form>
-    <form class="wl-form" id="claudeNlForm" autocomplete="off">
-      <input id="claudeNlInput" placeholder="Alert in plain English: alert me if NVDA drops below $180" maxlength="200">
-      <button class="btn btn-s" type="submit">Make alert</button>
-    </form>
-    <p class="note" id="claudeNlOut" style="padding:0 18px 16px" hidden></p>
-  </section>
+    <div class="market-line" id="marketLine" hidden><span class="mood-dot"></span><span id="marketText"></span></div>
+  </div>
+
+  <div class="home-grid">
+    <div class="home-main">
+      <section class="panel plan" aria-labelledby="planTitle">
+        <div class="panel-h">
+          <h2 id="planTitle">Today's plan</h2>
+          <span class="mute small" id="planFollow"></span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn btn-s" type="button" id="planExplain">✦ Explain with Claude</button>
+        </div>
+        <div class="claude-answer" id="planClaude" hidden></div>
+        <div class="plan-groups" id="planGroups"><div class="panel-b"><div class="skeleton" style="max-width:360px"></div></div></div>
+        <div class="plan-foot" id="planNotes"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="pfTitle">
+        <div class="panel-h">
+          <h2 id="pfTitle">My portfolio</h2>
+          <span class="mute small" id="pfTotals"></span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn btn-s" type="button" id="pfClaudeBtn" hidden>✦ Check with Claude</button>
+          <button class="btn btn-s btn-primary" type="button" id="pfAddBtn">Add holding</button>
+        </div>
+        <form class="pf-form" id="pfForm" hidden autocomplete="off">
+          <label class="field"><span>Symbol</span><input id="pfSym" placeholder="AAPL" maxlength="7" autocapitalize="characters" spellcheck="false" required></label>
+          <label class="field"><span>Shares</span><input id="pfShares" type="number" step="any" min="0" inputmode="decimal" placeholder="10" required></label>
+          <label class="field"><span>Buy price $</span><input id="pfPrice" type="number" step="any" min="0" inputmode="decimal" placeholder="180.00" required></label>
+          <label class="field"><span>Bought on</span><input id="pfDate" type="date"></label>
+          <label class="field"><span>From strategy</span><select id="pfStrat"><option value="">None / my own</option></select></label>
+          <div class="pf-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-quiet" type="button" id="pfCancel">Cancel</button></div>
+        </form>
+        <div class="claude-answer" id="pfClaude" hidden></div>
+        <div id="pfWarn"></div>
+        <ul class="pf-list" id="pfList"></ul>
+      </section>
+    </div>
+
+    <aside class="home-side">
+      <section class="panel ask" aria-labelledby="askTitle">
+        <div class="panel-h"><h2 id="askTitle">✦ Ask Claude</h2><span class="mute small" id="claudeStatus">Checking…</span></div>
+        <form class="ask-form" id="askForm" autocomplete="off">
+          <label class="sr-only" for="askInput">Ask Claude or make an alert</label>
+          <textarea id="askInput" rows="2" maxlength="1000" placeholder="Ask a question, or type an alert…"></textarea>
+          <button class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        <div class="chips" id="askChips">
+          <button type="button" class="chip-btn" data-ask="today">What should I do today?</button>
+          <button type="button" class="chip-btn" data-ask="portfolio">Check my portfolio</button>
+          <button type="button" class="chip-btn" data-ask="grade">Are the picks working?</button>
+          <button type="button" class="chip-btn" data-fill="Alert me if NVDA drops below $180">Make an alert…</button>
+        </div>
+        <div class="claude-answer" id="askOut" hidden></div>
+        <div class="alert-preview" id="askAlert" hidden></div>
+        <a class="ask-more" href="/claude" id="askMore">Open the full Claude chat →</a>
+      </section>
+
+      <section class="panel" aria-labelledby="sbTitle">
+        <div class="panel-h"><h2 id="sbTitle">Strategy scoreboard</h2></div>
+        <ul class="sb-list" id="sbList"><li class="empty"><div class="skeleton"></div></li></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="wkTitle">
+        <div class="panel-h"><h2 id="wkTitle">Weekly report</h2><span class="mute small">Fridays 4:30 PM ET to your phone</span></div>
+        <div class="panel-b">
+          <pre class="wk-text" id="wkText" hidden></pre>
+          <div class="wk-actions"><button class="btn btn-s" type="button" id="wkPreview">Preview this week</button><button class="btn btn-s" type="button" id="wkSend">Send to my phone now</button></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= MARKET · IDEAS (was Today) ================= -->
+<section id="view-today" data-view-panel="today">
+  <div class="ideas-note"><b>Short-term ideas.</b> 5-day swing setups from the scanner. In testing they did <b>not</b> beat simply holding the S&amp;P 500 — for real money, start from <a href="#leaders">Strategies</a>. Useful for watching the market.</div>
 
   <div class="today">
     <div class="panel">
@@ -522,36 +700,96 @@ details.more[open] summary{margin-bottom:14px}
 </main>
 
 <nav class="bottomnav" role="tablist" aria-label="Sections">
-  <button class="tab" role="tab" data-view="today" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Today</button>
-  <button class="tab" role="tab" data-view="alerts" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Alerts</button>
-  <button class="tab" role="tab" data-view="research" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-3 3 2 5-6"/></svg>Research</button>
-  <button class="tab" role="tab" data-view="moderate" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>Moderate</button>
-  <button class="tab" role="tab" data-view="conviction" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Conviction</button>
-  <button class="tab" role="tab" data-view="leaders" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4V10H4zM10 20h4V4h-4zM16 20h4v-7h-4z"/></svg>Leaders</button>
-  <button class="tab" role="tab" data-view="cheap" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Cheap</button>
+  <button class="tab" role="tab" data-group="home" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</button>
+  <button class="tab" role="tab" data-group="strategies" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4V10H4zM10 20h4V4h-4zM16 20h4v-7h-4z"/></svg>Strategies</button>
+  <button class="tab" role="tab" data-group="market" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Market</button>
+  <a class="tab claude-link" href="/claude"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Ask Claude</a>
 </nav>
 
 <script>
 {{COMMON_JS}}
 
 // ------------------------------------------------------------------ views
+// 4 places: Home · Strategies (4 pages) · Market (3 pages) · Ask Claude (own page)
 let BOOTED = false;
-const VIEWS = ['today', 'alerts', 'research', 'moderate', 'conviction', 'leaders', 'cheap'];
+const GROUPS = {
+  home: [['home', 'Home']],
+  strategies: [['leaders', 'Leaders 3 months'], ['cheap', 'Under $50'], ['moderate', 'Moderate risk'], ['conviction', 'High conviction']],
+  market: [['today', 'Short-term ideas'], ['alerts', 'Alerts'], ['research', 'Research']],
+};
+const VIEWS = Object.values(GROUPS).flat().map(x => x[0]);
+const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map(([v]) => [v, g])));
+const LAST = {strategies: 'leaders', market: 'today'};
+const TAB_KEY = {leaders: 'leaders3m', cheap: 'cheap50', moderate: 'moderate', conviction: 'conviction'};
 function showView(v, push) {
-  if (!VIEWS.includes(v)) v = 'today';
+  if (!VIEWS.includes(v)) v = 'home';
+  const g = GROUP_OF[v];
+  if (g !== 'home') LAST[g] = v;
   document.querySelectorAll('[data-view-panel]').forEach(p => p.hidden = p.dataset.viewPanel !== v);
-  document.querySelectorAll('.tab[data-view]').forEach(t => t.setAttribute('aria-selected', t.dataset.view === v));
-  if (push) history.replaceState(null, '', '#' + v + (location.search ? '' : ''));
+  document.querySelectorAll('.tab[data-group]').forEach(t => t.setAttribute('aria-selected', t.dataset.group === g));
+  const sub = $('subnav');
+  sub.hidden = g === 'home';
+  sub.innerHTML = g === 'home' ? '' : GROUPS[g].map(([k, label]) =>
+    `<a href="#${k}" class="sub${k === v ? ' on' : ''}" data-sub="${k}"${k === v ? ' aria-current="page"' : ''}>${esc(label)}${g === 'strategies' && FOLLOW.includes(TAB_KEY[k]) ? '<span class="dot-follow" title="You follow this"></span>' : ''}</a>`).join('');
+  if (push) history.replaceState(null, '', '#' + v);
+  if (v === 'home' && BOOTED) loadHome();
   if (v === 'research' && BOOTED) loadResearch();
   if (v === 'moderate' && BOOTED) loadModerate();
   if (v === 'conviction' && BOOTED) loadConviction();
   if (v === 'leaders' && BOOTED) loadLeaders();
   if (v === 'cheap' && BOOTED) loadCheap();
+  if (TAB_KEY[v]) renderFollowBar(v);
   if (v === 'today' && CH) setTimeout(() => CH.chart.timeScale().fitContent(), 0);
   window.scrollTo({top: 0});
 }
-document.querySelectorAll('.tab[data-view]').forEach(t => t.onclick = () => showView(t.dataset.view, true));
-$('brandLink').onclick = e => { e.preventDefault(); showView('today', true); };
+document.querySelectorAll('.tab[data-group]').forEach(t => t.onclick = () => showView(t.dataset.group === 'home' ? 'home' : LAST[t.dataset.group], true));
+$('subnav').addEventListener('click', e => { const a = e.target.closest('[data-sub]'); if (a) { e.preventDefault(); showView(a.dataset.sub, true); } });
+window.addEventListener('hashchange', () => showView(location.hash.slice(1), false));
+$('brandLink').onclick = e => { e.preventDefault(); showView('home', true); };
+document.querySelectorAll('.claude-link').forEach(a => a.href = withToken('/claude'));
+
+// ------------------------------------------------------------------ follow strategies
+let FOLLOW = ['leaders3m'], STRATS = null;
+const EVIDENCE = {best: ['good', 'Beat the S&P 500 in a 10-year test'], weaker: ['warn', 'Slightly ahead of the S&P 500, fragile'], 'index-like': ['', 'About the same as the S&P 500']};
+function renderFollowBar(v) {
+  const sec = $('view-' + v), key = TAB_KEY[v], meta = STRATS && STRATS.strategies[key];
+  let bar = sec.querySelector('.follow-bar');
+  if (!bar) { bar = document.createElement('div'); bar.className = 'follow-bar'; sec.querySelector('.view-h').after(bar); }
+  const on = FOLLOW.includes(key), ev = EVIDENCE[(meta || {}).evidence] || ['', ''];
+  bar.innerHTML = `<span class="pill ${ev[0]}">${esc(ev[1] || 'Strategy')}</span>
+    <span class="mute small">${on ? 'Its buys and sells appear in your Home plan.' : 'Follow it to put its buys and sells in your Home plan.'}</span>
+    <span style="flex:1"></span>
+    <button class="btn btn-s ${on ? '' : 'btn-primary'}" type="button" aria-pressed="${on}">${on ? '✓ Following' : '+ Follow'}</button>`;
+  bar.querySelector('button').onclick = () => toggleFollow(key, v);
+}
+async function toggleFollow(key, v) {
+  const next = FOLLOW.includes(key) ? FOLLOW.filter(k => k !== key) : [...FOLLOW, key];
+  if (!next.length) { toast('Follow at least one strategy — the plan needs one.', true); return; }
+  try { FOLLOW = (await api('PUT', '/api/strategies/followed', {keys: next})).followed; }
+  catch (e) { toast('Could not save: ' + e.message, true); return; }
+  toast(FOLLOW.includes(key) ? 'Following — it is now in your Home plan' : 'Unfollowed');
+  showView(v, false);
+}
+async function loadStrategies() {
+  try { STRATS = await api('GET', '/api/strategies'); FOLLOW = STRATS.followed; } catch (e) { STRATS = null; }
+  renderScoreboard();
+  const v = (location.hash || '').slice(1);
+  if (TAB_KEY[v]) showView(v, false);
+}
+function renderScoreboard() {
+  const box = $('sbList');
+  if (!STRATS) { box.innerHTML = '<li class="empty"><b>Could not load</b>Try again in a minute.</li>'; return; }
+  box.innerHTML = Object.values(STRATS.strategies).map(S => {
+    const B = S.backtest || {}, on = FOLLOW.includes(S.key), ev = EVIDENCE[S.evidence] || ['', ''];
+    const live = S.scorecard && S.scorecard.n21 ? `${S.scorecard.hit21.toFixed(0)}% up after 1 month (${S.scorecard.n21})` : 'Live record starts with the first scans';
+    return `<li><a class="sb-row" href="#${S.tab}">
+      <div class="sb-top"><b>${esc(S.name)}</b>${on ? '<span class="pill good">Following</span>' : ''}<span style="flex:1"></span>
+        ${B.year != null ? `<span class="num sb-yr ${B.year >= (B.spy_year || 0) ? 'up' : ''}">${fmtPct(B.year, 0)}<span class="mute">/yr</span></span>` : ''}</div>
+      <div class="sb-meta"><span class="ev ${ev[0]}"></span>${esc(ev[1])}${B.spy_year != null ? ` · SPY ${fmtPct(B.spy_year, 0)}/yr` : ''}</div>
+      <div class="sb-meta mute">${S.cash_mode ? 'Cash mode now · ' : ''}${S.picks.length ? S.picks.length + ' stocks · ' : ''}${esc(live)}</div>
+    </a></li>`;
+  }).join('');
+}
 
 // ------------------------------------------------------------------ regime
 let META = {}, REGIME = null;
@@ -1243,33 +1481,144 @@ function renderLeaders() {
     : '<div class="note">Starts with the first morning scan: each pick is logged and checked 1 and 3 months later.</div>';
 }
 
-// ------------------------------------------------------------------ Claude
+// ------------------------------------------------------------------ Home
+const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '';
+function claudeBox(id, text, isErr) {
+  const b = $(id); b.hidden = false; b.classList.toggle('loading', text === null);
+  b.innerHTML = text === null ? '<span class="spin"></span> Asking Claude…'
+    : `<div class="ca-h"><span>✦ Claude</span><button type="button" class="x" aria-label="Close">×</button></div><div class="ca-b${isErr ? ' err' : ''}">${esc(text)}</div>`;
+  const x = b.querySelector('.x'); if (x) x.onclick = () => { b.hidden = true; };
+}
+async function askClaude(id, method, url, body) {
+  claudeBox(id, null);
+  try { const r = await api(method, url, body); claudeBox(id, r.answer || r.error || (r.configured === false ? 'Claude is not set up — add ANTHROPIC_API_KEY to .env on the server.' : 'No answer.'), !r.answer); }
+  catch (e) { claudeBox(id, 'Could not ask Claude: ' + e.message, true); }
+}
+let CLAUDE_OK = false;
 async function loadClaudeStatus() {
-  try { const s = await api('GET', '/api/claude/status'); $('claudeStatus').textContent = s.configured ? ('Claude ready (' + s.model + ')') : 'Claude not set up — add ANTHROPIC_API_KEY to .env'; }
-  catch (e) { $('claudeStatus').textContent = 'Claude status unavailable'; }
+  try { const s = await api('GET', '/api/claude/status'); CLAUDE_OK = !!s.configured;
+    $('claudeStatus').innerHTML = s.configured ? '<span class="ok-dot"></span>Ready' : 'Not set up'; $('claudeStatus').title = s.configured ? s.model : 'Add ANTHROPIC_API_KEY to .env'; }
+  catch (e) { $('claudeStatus').textContent = 'Unavailable'; }
 }
-function claudeShow(r) {
-  $('claudeOut').textContent = r.answer || r.error || 'No answer.';
+
+let PLAN = null, PF = null;
+async function loadHome() {
+  $('homeDate').textContent = new Date().toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York'});
+  const [plan, pf] = await Promise.allSettled([api('GET', '/api/plan'), api('GET', '/api/portfolio')]);
+  PLAN = plan.status === 'fulfilled' ? plan.value : null;
+  PF = pf.status === 'fulfilled' ? pf.value : null;
+  renderPlan(); renderPortfolio();
 }
-async function claudeCall(method, url, body) {
-  $('claudeOut').textContent = 'Asking Claude…';
-  try { claudeShow(await api(method, url, body)); }
-  catch (e) { $('claudeOut').textContent = 'Could not ask Claude: ' + e.message; }
+function planRow(r, kind) {
+  const href = stockUrl(r.symbol) + (r.strategy ? '&from=' + ((STRATS && STRATS.strategies[r.strategy] || {}).tab || '') : '');
+  const right = kind === 'buy' ? `<b class="num">${fmtP(r.price)}</b><div class="mute small">buy at market</div>`
+    : kind === 'sell' ? `<b class="num">${fmtP(r.price)}</b><div class="mute small">sell at market</div>`
+    : `<b class="num">${r.days_left != null ? r.days_left + 'd' : fmtDate(r.sell_by) || '—'}</b><div class="mute small">${r.days_left != null ? 'left' : 'sell by'}</div>`;
+  return `<li><a class="plan-row ${kind}" href="${href}">
+    <span class="act">${kind === 'buy' ? 'BUY' : kind === 'sell' ? 'SELL' : 'HOLD'}</span>
+    <div class="pr-main"><span class="tick">${esc(r.symbol)}</span><span class="mute small">${esc(r.strategy_name || '')}</span><div class="why">${esc(r.why || '')}</div></div>
+    <div class="pr-px">${right}</div></a></li>`;
 }
-function bindClaude() {
-  if ($('claudeLink')) $('claudeLink').href = withToken('/claude');
-  if ($('claudeFullLink')) $('claudeFullLink').href = withToken('/claude');
-  $('claudeChatForm').addEventListener('submit', e => { e.preventDefault(); const q = $('claudeChatInput').value.trim(); if (q) claudeCall('POST', '/api/claude/chat', {question: q}); });
-  $('claudeCompareForm').addEventListener('submit', e => { e.preventDefault(); const syms = $('claudeCompareInput').value.split(/[,\s]+/).filter(Boolean); if (syms.length >= 2) claudeCall('POST', '/api/claude/compare', {symbols: syms}); else $('claudeOut').textContent = 'Give 2 or 3 symbols, e.g. CRM, FRO'; });
-  $('claudeBriefBtn').onclick = () => claudeCall('GET', '/api/claude/briefing');
-  $('claudeGradeBtn').onclick = () => claudeCall('GET', '/api/claude/grade');
-  $('claudeNlForm').addEventListener('submit', async e => {
-    e.preventDefault(); const out = $('claudeNlOut'); out.hidden = false; out.textContent = 'Parsing…';
-    try { const r = await api('POST', '/api/claude/parse-alert', {text: $('claudeNlInput').value.trim()});
-      if (r.spec) out.textContent = 'Parsed as: ' + r.spec.type + ' on ' + r.spec.symbol + ' ' + JSON.stringify(r.spec.params) + (r.note ? ' — ' + r.note : '') + '. Create it from the Alerts tab with those values.';
-      else out.textContent = r.error || 'Could not parse that.';
-    } catch (err) { out.textContent = 'Could not parse that: ' + err.message; }
+function renderPlan() {
+  const P = PLAN;
+  if (!P) { $('homeHeadline').textContent = 'Could not load your plan'; $('planGroups').innerHTML = '<div class="empty"><b>The bot did not answer</b>Pull to refresh in a minute.</div>'; return; }
+  $('homeHeadline').textContent = P.headline;
+  const names = P.followed.map(k => (STRATS && STRATS.strategies[k] || {}).name || k);
+  $('planFollow').innerHTML = `Following ${names.map(esc).join(', ')} · <a href="#leaders">change</a>`;
+  $('homeSub').textContent = P.personal ? 'From the strategies you follow and the holdings you entered.' : 'From the strategies you follow. Add your holdings below to make it personal.';
+  const grp = (title, rows, kind, open) => rows.length ? `<details class="plan-grp" ${open ? 'open' : ''}><summary><span class="act ${kind}">${title}</span><span class="cnt">${rows.length}</span></summary><ul class="plan-list">${rows.map(r => planRow(r, kind)).join('')}</ul></details>` : '';
+  const body = grp('Buy today', P.buy, 'buy', true) + grp('Sell today', P.sell, 'sell', true) + grp('Keep holding', P.hold, 'hold', !P.buy.length && !P.sell.length && P.hold.length <= 6);
+  $('planGroups').innerHTML = body || '<div class="empty"><b>Nothing to do</b>No list yet — the 8:00 AM ET scan builds it on trading days.</div>';
+  $('planNotes').innerHTML = P.notes.map(n => `<div class="note">${esc(n)}</div>`).join('') + '<div class="note mute">Tested rule: buy at market, equal money in each, sell after about 3 months. Not financial advice.</div>';
+}
+const FLAG_PILL = {act: 'bad', warn: 'warn', info: ''};
+function renderPortfolio() {
+  const P = PF, list = $('pfList');
+  const sel = $('pfStrat');
+  if (STRATS && sel.options.length < 2) sel.insertAdjacentHTML('beforeend', Object.values(STRATS.strategies).map(S => `<option value="${S.key}">${esc(S.name)}</option>`).join(''));
+  if (!P || !P.holdings.length) {
+    $('pfTotals').textContent = ''; $('pfClaudeBtn').hidden = true; $('pfWarn').innerHTML = '';
+    list.innerHTML = `<li class="empty"><b>No holdings yet</b>Add what you own and the plan will tell you when each one is due to sell, and warn you about big losses or too much in one stock.</li>`;
+    return;
+  }
+  $('pfClaudeBtn').hidden = false;
+  $('pfTotals').innerHTML = `<b class="num">${fmtP(P.total)}</b> · <span class="${P.pl >= 0 ? 'up' : 'down'}">${P.pl >= 0 ? '+' : '−'}${fmtP(Math.abs(P.pl))} (${fmtPct(P.pl_pct, 1)})</span>`;
+  $('pfWarn').innerHTML = P.warnings.map(w => `<div class="banner warn-banner">${esc(w)}</div>`).join('');
+  list.innerHTML = P.holdings.map(h => `<li class="pf-row">
+    <a class="pf-link" href="${stockUrl(h.symbol)}${h.strategy && STRATS ? '&from=' + STRATS.strategies[h.strategy].tab : ''}">
+      <div class="pf-sym"><span class="tick">${esc(h.symbol)}</span><span class="mute small">${+h.shares} @ ${fmtP(h.price)}</span></div>
+      <div class="pf-flags">${h.flags.length ? h.flags.map(f => `<span class="pill ${FLAG_PILL[f.level] || ''}" title="${esc(f.text)}">${esc({sell_due: 'Sell due', below_200: 'Below 200-day', no_strategy: 'Not on a list', big_loss: 'Big loss', too_big: 'Too big'}[f.code] || f.code)}</span>`).join('') : '<span class="pill good">OK</span>'}
+        ${h.sell_by ? `<span class="mute small">sell ~${fmtDate(h.sell_by)}</span>` : ''}</div>
+      <div class="pf-px"><b class="num">${fmtP(h.value)}</b><div class="small ${h.pl_pct >= 0 ? 'up' : 'down'}">${fmtPct(h.pl_pct, 1)}</div></div>
+    </a>
+    <button class="del-btn" type="button" data-del="${esc(h.id)}" aria-label="Remove ${esc(h.symbol)}">×</button>
+    ${h.flags.length ? `<div class="pf-why">${h.flags.map(f => esc(f.text)).join(' ')}</div>` : ''}
+  </li>`).join('');
+}
+function bindHome() {
+  $('planExplain').onclick = () => askClaude('planClaude', 'GET', '/api/claude/today');
+  $('pfClaudeBtn').onclick = () => askClaude('pfClaude', 'GET', '/api/claude/portfolio');
+  $('pfAddBtn').onclick = () => { $('pfForm').hidden = !$('pfForm').hidden; if (!$('pfForm').hidden) { $('pfDate').value ||= new Date().toISOString().slice(0, 10); $('pfSym').focus(); } };
+  $('pfCancel').onclick = () => { $('pfForm').hidden = true; };
+  $('pfForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('POST', '/api/portfolio', {symbol: $('pfSym').value.trim(), shares: +$('pfShares').value, price: +$('pfPrice').value, bought_on: $('pfDate').value || null, strategy: $('pfStrat').value || null}); }
+    catch (err) { toast('Could not add: ' + err.message, true); return; }
+    $('pfForm').reset(); $('pfForm').hidden = true; toast('Holding added'); loadHome();
   });
+  $('pfList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!confirm('Remove this holding?')) return;
+    try { await api('DELETE', '/api/portfolio/' + encodeURIComponent(b.dataset.del)); toast('Removed'); loadHome(); } catch (err) { toast(err.message, true); }
+  });
+  // Ask box: alert-like text -> one-tap alert; else a Claude answer
+  const isAlert = t => /\b(alert|notify|ping|tell me|let me know|warn me)\b/i.test(t);
+  $('askForm').addEventListener('submit', e => { e.preventDefault(); const q = $('askInput').value.trim(); if (q) ask(q); });
+  $('askInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('askForm').requestSubmit(); } });
+  $('askChips').addEventListener('click', e => {
+    const c = e.target.closest('.chip-btn'); if (!c) return;
+    if (c.dataset.fill) { $('askInput').value = c.dataset.fill; $('askInput').focus(); $('askInput').select(); return; }
+    $('askAlert').hidden = true;
+    if (c.dataset.ask === 'today') askClaude('askOut', 'GET', '/api/claude/today');
+    if (c.dataset.ask === 'grade') askClaude('askOut', 'GET', '/api/claude/grade');
+    if (c.dataset.ask === 'portfolio') { if (PF && PF.holdings.length) askClaude('askOut', 'GET', '/api/claude/portfolio'); else claudeBox('askOut', 'Add your holdings in “My portfolio” first, then I can check them against the strategies.', true); }
+  });
+  async function ask(q) {
+    $('askAlert').hidden = true; $('askOut').hidden = true;
+    if (isAlert(q)) return alertPreview(q);
+    askClaude('askOut', 'POST', '/api/claude/chat', {question: q});
+  }
+  async function alertPreview(text) {
+    const box = $('askAlert'); box.hidden = false; box.innerHTML = '<span class="spin"></span> Reading your alert…';
+    let r; try { r = await api('POST', '/api/alerts/from-text', {text}); } catch (e) { box.innerHTML = `<div class="ap-err">${esc(e.message)}</div>`; return; }
+    if (!r.spec) { box.innerHTML = `<div class="ap-err">${esc(r.error || 'I could not turn that into an alert.')} Try: “alert me if AAPL goes above $250”, “TSLA drops 5% today”, “RSI of NVDA below 30”.</div>`; return; }
+    box.innerHTML = `<div class="ap-h">New alert</div>
+      <div class="ap-desc">${r.describe && r.describe.toUpperCase().startsWith(r.spec.symbol) ? esc(r.describe) : `<span class="tick">${esc(r.spec.symbol)}</span> ${esc(r.describe || r.spec.type)}`}</div>
+      ${r.note ? `<div class="mute small">${esc(r.note)}</div>` : ''}
+      ${r.on_watchlist ? '' : `<div class="mute small">${esc(r.spec.symbol)} will be added to your watchlist so it can be watched live.</div>`}
+      <div class="ap-actions"><button class="btn btn-primary" type="button" id="apCreate">Create alert</button><button class="btn btn-quiet" type="button" id="apCancel">Cancel</button><span class="mute small">${r.method === 'claude' ? '✦ read by Claude' : 'read by rules'}</span></div>`;
+    $('apCancel').onclick = () => { box.hidden = true; };
+    $('apCreate').onclick = async () => {
+      $('apCreate').disabled = true;
+      try {
+        if (!r.on_watchlist) await api('POST', '/api/watchlist', {symbol: r.spec.symbol});
+        await api('POST', '/api/alerts', r.spec);
+      } catch (e) { toast('Could not create: ' + e.message, true); $('apCreate').disabled = false; return; }
+      box.innerHTML = `<div class="ap-done">✓ Alert on — you'll get a push when ${esc(r.spec.symbol)} ${esc(r.describe || 'triggers')}. <a href="#alerts">See alerts</a></div>`;
+      $('askInput').value = ''; toast('Alert created');
+      if (!r.on_watchlist) loadWatchlist(); loadAlerts();
+    };
+  }
+  $('wkPreview').onclick = async () => {
+    const t = $('wkText'); t.hidden = false; t.textContent = 'Building…';
+    try { t.textContent = (await api('GET', '/api/report/weekly')).text; } catch (e) { t.textContent = 'Could not build: ' + e.message; }
+  };
+  $('wkSend').onclick = async () => {
+    $('wkSend').disabled = true;
+    try { const r = await api('POST', '/api/report/weekly/send'); $('wkText').hidden = false; $('wkText').textContent = r.text; toast('Sent to your phone'); }
+    catch (e) { toast(e.message.includes('503') || /not configured/.test(e.message) ? 'Phone push is not set up (NTFY_TOPIC)' : 'Could not send: ' + e.message, true); }
+    $('wkSend').disabled = false;
+  };
 }
 
 // ------------------------------------------------------------------ under $50
@@ -1329,11 +1678,12 @@ function renderCheap() {
 // ------------------------------------------------------------------ boot
 initTheme('themeBtn', () => { if (CH) CH.theme(); });
 (async function init() {
-  showView((location.hash || '#today').slice(1), false);
+  showView((location.hash || '#home').slice(1), false);
   try { await loadMeta(); } catch (e) { toast('Could not reach the bot: ' + e.message, true); return; }
   await loadWatchlist();
   BOOTED = true;
-  bindTools(); bindClaude(); loadClaudeStatus();
+  bindTools(); bindHome(); loadClaudeStatus();
+  await loadStrategies(); if (!$('view-home').hidden) loadHome();
   loadAlerts(); loadScanner(); loadRegime(); refreshQuotes();
   setInterval(refreshPickPrices, 15000);
   if (!$('view-research').hidden) loadResearch();
@@ -1348,6 +1698,7 @@ initTheme('themeBtn', () => { if (CH) CH.theme(); });
   setInterval(refreshQuotes, 2000);
   setInterval(loadScanner, 60000);
   setInterval(loadRegime, 600000);
+  setInterval(() => { if (!$('view-home').hidden && !document.hidden) loadHome(); }, 120000);
 })();
 </script>
 </body>

@@ -71,7 +71,8 @@ class TestConvictionJob(unittest.TestCase):
 
     def test_pages(self):
         html = open("web/index.html").read()
-        self.assertIn('data-view="conviction"', html)
+        self.assertIn('data-view-panel="conviction"', html)
+        self.assertIn("['conviction', ", html)
         self.assertIn("/api/conviction", html)
         self.assertIn("/api/${STRAT}/", open("web/stock.html").read())
 

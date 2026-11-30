@@ -122,12 +122,12 @@ def build_plan(store, holdings_check: dict | None = None) -> dict:
             if flags & {"sell_due", "below_200"}:
                 sells.append({"symbol": h["symbol"], "strategy": h.get("strategy"),
                               "strategy_name": BY_KEY.get(h.get("strategy") or "", {}).get("name"),
-                              "price": h.get("price"), "why": "; ".join(
+                              "price": h.get("price_now", h.get("price")), "why": "; ".join(
                                   f["text"] for f in h["flags"] if f["code"] in ("sell_due", "below_200"))})
             elif h["symbol"] not in {b["symbol"] for b in buys}:
                 holds.append({"symbol": h["symbol"], "strategy": h.get("strategy"),
                               "strategy_name": BY_KEY.get(h.get("strategy") or "", {}).get("name"),
-                              "price": h.get("price"), "sell_by": h.get("sell_by"),
+                              "price": h.get("price_now", h.get("price")), "sell_by": h.get("sell_by"),
                               "why": "; ".join(f["text"] for f in h.get("flags", [])) or "Nothing to do."})
     # one row per symbol for BUY (several strategies can pick the same name)
     seen, uniq = set(), []
