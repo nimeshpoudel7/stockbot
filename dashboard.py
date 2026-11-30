@@ -594,7 +594,18 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
             card = scorecard.summary(store)
         except Exception:  # noqa: BLE001
             card = None
-        return {"top10": top10, "scorecard": card,
+        strategies = {}
+        for name in ("moderate", "conviction", "leaders3m"):
+            try:
+                mod = __import__(name)
+                d = json.loads(store.poller_get(mod.LIST_KEY) or "null")
+            except Exception:  # noqa: BLE001
+                d = None
+            if d:
+                strategies[name] = {"date": d.get("date"), "cash_mode": d.get("risk_off"),
+                                    "picks": [{"symbol": r["symbol"], "rank": r.get("rank"),
+                                               "price": r.get("price")} for r in d.get("picks") or []]}
+        return {"top10": top10, "scorecard": card, "strategies": strategies,
                 "watchlist": store.watchlist_all()}
 
     def _ticker_context(symbol: str) -> dict:
@@ -613,6 +624,34 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
             ctx["price"] = {"last_close": bars[-1]["c"],
                             "live": bool(snap and snap.get("price")),
                             "live_price": (snap or {}).get("price")}
+            # the same numbers the stock page shows, so Claude can explain
+            # levels / RSI / verdict instead of saying they are missing
+            try:
+                spy = [r["c"] for r in store.candles_load("SPY", "1d", 400)] or None
+                res = scanner_mod.technical_screen(bars, spy_closes=spy)
+                if res:
+                    ind_ = res.get("indicators") or {}
+                    ctx["scanner"] = {"side": scanner_mod.classify_side(res),
+                                      "buy_score": res.get("tech_score"), "sell_score": res.get("bear_score"),
+                                      "playbook": res.get("playbook"), "trend": res.get("trend"),
+                                      "setups": [x[2] for x in res.get("setups") or []][:4],
+                                      "rsi14": ind_.get("rsi"), "sma50": ind_.get("sma50"),
+                                      "sma200": ind_.get("sma200"), "levels": res.get("levels")}
+                rep_ = chart_analysis.analyze(bars, spy_closes=spy)
+                if rep_:
+                    ctx["chart_reading"] = {"summary": rep_.get("summary"),
+                                            "risk": rep_.get("risk")}
+            except Exception:  # noqa: BLE001 - context is best-effort
+                pass
+        for name in ("moderate", "conviction", "leaders3m"):
+            try:
+                pl = __import__(name).plan(store, symbol)
+            except Exception:  # noqa: BLE001
+                pl = None
+            if pl:
+                ctx.setdefault("strategy_plans", {})[name] = {
+                    k: pl.get(k) for k in ("action", "rank", "listed_on", "entry_price",
+                                           "sell_by", "days_left")}
         return ctx
 
     @app.get("/api/claude/status")
@@ -625,6 +664,8 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
         if not q:
             raise HTTPException(400, "question required")
         symbol = str(body.get("symbol", "")).strip().upper() or None
+        if symbol and not (symbol.replace(".", "").isalpha() and len(symbol) <= 7):
+            raise HTTPException(400, "invalid symbol")
         ctx = _scanner_context()
         if symbol:
             ctx["ticker"] = _ticker_context(symbol)
