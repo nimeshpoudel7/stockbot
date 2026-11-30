@@ -202,6 +202,32 @@ def morning_briefing(scanner_data: dict) -> dict:
                        ttl=BRIEFING_TTL, max_tokens=900)
 
 
+def explain_plan(plan: dict) -> dict:
+    """Turn the day's action list into 3-5 plain sentences."""
+    return _ask_cached("plan", {"p": plan},
+                       f"Here is today's action list from the user's strategies. In 3-5 short "
+                       f"sentences say what to do today (buy / sell / nothing), why in one line "
+                       f"each, and one reminder about risk. Do not add stocks that are not in "
+                       f"the list. Data:\n{_ctx(plan)}", ttl=BRIEFING_TTL)
+
+
+def review_portfolio(check: dict) -> dict:
+    """Plain review of the user's holdings check."""
+    return _ask_cached("portfolio", {"c": check},
+                       f"Review this portfolio check in plain English, 4-7 short sentences: "
+                       f"what needs action now (sells due, safety exits), what is fine, and any "
+                       f"concentration risk. Only use the flags and numbers given. "
+                       f"Data:\n{_ctx(check)}", max_tokens=800)
+
+
+def weekly_summary(report: dict) -> dict:
+    """3 sentences on top of the weekly numbers."""
+    return _ask_cached("weekly", {"r": report},
+                       f"Write 3 short sentences summarising this week's strategy results vs "
+                       f"the S&P 500 for a phone notification. Plain words, no tables, no "
+                       f"predictions. Data:\n{_ctx(report)}", ttl=BRIEFING_TTL, max_tokens=300)
+
+
 # ---- natural-language alerts ----------------------------------------------
 # Claude path when configured; a rule-based parser otherwise, so the
 # "type it in English" box works even before the API key is added.

@@ -56,7 +56,8 @@ def send_ntfy(server: str, topic: str, title: str, message: str,
     # Posting JSON to /<topic> makes ntfy treat the whole JSON document as
     # the message text — which is exactly what showed up on the phone.
     url = server.rstrip('/') + '/'
-    message = fit_message(message)
+    # fit the text that is actually sent (the body was built above)
+    body["message"] = fit_message(message)
     last_err: Exception | None = None
     for attempt in range(retries + 1):
         try:

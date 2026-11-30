@@ -1,0 +1,10 @@
+[Unit]
+Description=Stockbot weekly report Fridays 16:30 America/Toronto
+
+[Timer]
+OnCalendar=Fri *-*-* 16:30:00 America/Toronto
+Persistent=true
+Unit=stockbot-weekly.service
+
+[Install]
+WantedBy=timers.target
