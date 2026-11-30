@@ -5,6 +5,8 @@ Run:  python main.py          (needs .env with ALPACA_KEY, ALPACA_SECRET, NTFY_T
 from __future__ import annotations
 
 import asyncio
+
+import notify
 import logging
 import signal
 from concurrent.futures import ThreadPoolExecutor
@@ -248,6 +250,10 @@ async def amain() -> None:
         "snapshots": (alpaca.get_snapshots if alpaca else None),
         # today's 1-minute bars for VWAP / opening range on non-watchlist
         "intraday_bars": (lambda s: alpaca.get_1m_bars(s, 400)) if alpaca else None,
+        # one push to the phone (weekly report 'send now' button)
+        "send_push": (lambda title, msg: notify.send_ntfy(
+            settings.ntfy_server, settings.ntfy_topic, title, msg, priority=3,
+            tags=["bar_chart"])) if settings.ntfy_topic else None,
     }
     app = create_app(store, engine, market,
                      {"add_symbol": add_symbol, "remove_symbol": remove_symbol},

@@ -594,7 +594,18 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
             card = scorecard.summary(store)
         except Exception:  # noqa: BLE001
             card = None
-        return {"top10": top10, "scorecard": card,
+        strategies = {}
+        for name in ("moderate", "conviction", "leaders3m"):
+            try:
+                mod = __import__(name)
+                d = json.loads(store.poller_get(mod.LIST_KEY) or "null")
+            except Exception:  # noqa: BLE001
+                d = None
+            if d:
+                strategies[name] = {"date": d.get("date"), "cash_mode": d.get("risk_off"),
+                                    "picks": [{"symbol": r["symbol"], "rank": r.get("rank"),
+                                               "price": r.get("price")} for r in d.get("picks") or []]}
+        return {"top10": top10, "scorecard": card, "strategies": strategies,
                 "watchlist": store.watchlist_all()}
 
     def _ticker_context(symbol: str) -> dict:
@@ -613,6 +624,34 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
             ctx["price"] = {"last_close": bars[-1]["c"],
                             "live": bool(snap and snap.get("price")),
                             "live_price": (snap or {}).get("price")}
+            # the same numbers the stock page shows, so Claude can explain
+            # levels / RSI / verdict instead of saying they are missing
+            try:
+                spy = [r["c"] for r in store.candles_load("SPY", "1d", 400)] or None
+                res = scanner_mod.technical_screen(bars, spy_closes=spy)
+                if res:
+                    ind_ = res.get("indicators") or {}
+                    ctx["scanner"] = {"side": scanner_mod.classify_side(res),
+                                      "buy_score": res.get("tech_score"), "sell_score": res.get("bear_score"),
+                                      "playbook": res.get("playbook"), "trend": res.get("trend"),
+                                      "setups": [x[2] for x in res.get("setups") or []][:4],
+                                      "rsi14": ind_.get("rsi"), "sma50": ind_.get("sma50"),
+                                      "sma200": ind_.get("sma200"), "levels": res.get("levels")}
+                rep_ = chart_analysis.analyze(bars, spy_closes=spy)
+                if rep_:
+                    ctx["chart_reading"] = {"summary": rep_.get("summary"),
+                                            "risk": rep_.get("risk")}
+            except Exception:  # noqa: BLE001 - context is best-effort
+                pass
+        for name in ("moderate", "conviction", "leaders3m"):
+            try:
+                pl = __import__(name).plan(store, symbol)
+            except Exception:  # noqa: BLE001
+                pl = None
+            if pl:
+                ctx.setdefault("strategy_plans", {})[name] = {
+                    k: pl.get(k) for k in ("action", "rank", "listed_on", "entry_price",
+                                           "sell_by", "days_left")}
         return ctx
 
     @app.get("/api/claude/status")
@@ -625,6 +664,8 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
         if not q:
             raise HTTPException(400, "question required")
         symbol = str(body.get("symbol", "")).strip().upper() or None
+        if symbol and not (symbol.replace(".", "").isalpha() and len(symbol) <= 7):
+            raise HTTPException(400, "invalid symbol")
         ctx = _scanner_context()
         if symbol:
             ctx["ticker"] = _ticker_context(symbol)
@@ -681,6 +722,133 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
             raise HTTPException(400, "text required")
         return claude_mod.parse_alert(text)
 
+
+    # ---- Home: today's plan, portfolio, weekly report, one-tap alerts ------
+    import planner
+    import portfolio as portfolio_mod
+    import weekly_report
+
+    def _portfolio_check():
+        rows = portfolio_mod.load(store)
+        if not rows:
+            return None
+        syms = sorted({r["symbol"] for r in rows})
+        snaps = _snapshots(syms)
+        quotes, s200, inds = {}, {}, {}
+        for sym in syms:
+            st = market.get(sym)
+            if st is not None and st.price is not None:
+                quotes[sym] = st.price
+            elif sym in snaps:
+                quotes[sym] = snaps[sym]["price"]
+            try:
+                bars, _ok = _daily_bars_cached(sym)
+                if bars and len(bars) >= 200:
+                    s200[sym] = sum(b["c"] for b in bars[-200:]) / 200
+                    quotes.setdefault(sym, bars[-1]["c"])
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                inds[sym] = (_company_profile(sym) or {}).get("industry")
+            except Exception:  # noqa: BLE001
+                inds[sym] = None
+        return portfolio_mod.check(store, quotes, s200, inds, planner.strategy_lists(store))
+
+    @app.get("/api/strategies")
+    def api_strategies():
+        return {"followed": planner.followed(store), "strategies": planner.strategy_lists(store)}
+
+    @app.put("/api/strategies/followed")
+    def api_strategies_follow(body: dict):
+        return {"followed": planner.set_followed(store, list(body.get("keys") or []))}
+
+    @app.get("/api/plan")
+    def api_plan():
+        return planner.build_plan(store, _portfolio_check())
+
+    @app.get("/api/portfolio")
+    def api_portfolio():
+        return _portfolio_check() or {"holdings": [], "total": 0, "cost": 0, "pl": 0,
+                                      "pl_pct": 0, "warnings": [], "counts": {}}
+
+    @app.post("/api/portfolio")
+    def api_portfolio_add(body: dict):
+        try:
+            row = portfolio_mod.add(store, body.get("symbol", ""), body.get("shares", 0),
+                                    body.get("price", 0), body.get("bought_on") or None,
+                                    body.get("strategy") if body.get("strategy") in planner.BY_KEY else None)
+        except (ValueError, TypeError) as e:
+            raise HTTPException(400, str(e))
+        return row
+
+    @app.delete("/api/portfolio/{hid}")
+    def api_portfolio_remove(hid: str):
+        if not portfolio_mod.remove(store, hid):
+            raise HTTPException(404, "holding not found")
+        return {"ok": True}
+
+    @app.get("/api/claude/today")
+    def api_claude_today():
+        return claude_mod.explain_plan(planner.build_plan(store, _portfolio_check()))
+
+    @app.get("/api/claude/portfolio")
+    def api_claude_portfolio():
+        chk = _portfolio_check()
+        if not chk:
+            raise HTTPException(400, "add your holdings first")
+        return claude_mod.review_portfolio(chk)
+
+    def _weekly_bars(syms):
+        out = {}
+        for sym in syms:
+            bars, _ok = _daily_bars_cached(sym)
+            if bars:
+                out[sym] = bars[-15:]
+        return out
+
+    @app.get("/api/report/weekly")
+    def api_weekly_preview():
+        rep = weekly_report.build(store, _weekly_bars)
+        return {"report": rep, "text": weekly_report.to_text(rep)}
+
+    @app.post("/api/report/weekly/send")
+    def api_weekly_send():
+        send = extras.get("send_push")
+        if not send:
+            raise HTTPException(503, "push is not configured")
+        text = weekly_report.run(store, _weekly_bars, send)
+        return {"ok": True, "text": text}
+
+    @app.post("/api/alerts/from-text")
+    def api_alert_from_text(body: dict):
+        """English -> a complete alert spec (defaults filled), not created yet."""
+        text = str(body.get("text", "")).strip()[:200]
+        if not text:
+            raise HTTPException(400, "text required")
+        r = claude_mod.parse_alert(text)
+        spec = r.get("spec")
+        if not spec or spec.get("type") not in PARAM_SPECS:
+            return {**r, "spec": None}
+        params = {}
+        for field, fs in PARAM_SPECS[spec["type"]].items():
+            given = (spec.get("params") or {}).get(field)
+            if isinstance(fs, dict):
+                params[field] = given if given in fs["options"] else fs["default"]
+            else:
+                try:
+                    params[field] = float(given) if given is not None else float(fs[1])
+                except (TypeError, ValueError):
+                    params[field] = float(fs[1])
+        if spec["type"] in ("price_above", "price_below") and not params.get("target"):
+            return {**r, "spec": None, "error": "I need a price, e.g. 'below $180'."}
+        full = {"type": spec["type"], "symbol": spec["symbol"], "params": params,
+                "timeframe": "1m" if spec["type"] in TICK_TYPES else "5m", "one_time": False}
+        try:
+            text_desc = describe(full)
+        except Exception:  # noqa: BLE001
+            text_desc = None
+        return {**r, "spec": full, "describe": text_desc,
+                "on_watchlist": spec["symbol"] in store.watchlist_all()}
 
     # ---- moderate-risk strategy (separate page/tab) ------------------------
     @app.get("/api/moderate")
@@ -768,6 +936,36 @@ def create_app(store, engine, market, actions, dashboard_token: str = "",
     @app.get("/api/leaders3m/{symbol}")
     def api_leaders3m_plan(symbol: str):
         import leaders3m as moderate
+        if not symbol.isalpha() or len(symbol) > 6:
+            raise HTTPException(400, "invalid symbol")
+        return {"plan": moderate.plan(store, symbol)}
+
+    # ---- Cheap leaders (under $50) strategy (separate page/tab) ------------------------
+    @app.get("/api/cheap50")
+    def api_cheap50():
+        import cheap50 as moderate
+        raw = store.poller_get(moderate.LIST_KEY)
+        try:
+            data = json.loads(raw) if raw else None
+        except (ValueError, TypeError):
+            data = None
+        try:
+            card = moderate.summary(store)
+        except Exception:  # noqa: BLE001
+            card = None
+        if data:
+            for r in (data.get("picks") or []) + (data.get("watch") or []):
+                try:
+                    pl = moderate.plan(store, r["symbol"]) or {}
+                except Exception:  # noqa: BLE001
+                    pl = {}
+                r.update({k: pl.get(k) for k in ("listed_on", "entry_price", "sell_by",
+                                                  "days_left", "action", "price_guide")})
+        return {"list": data, "scorecard": card, "backtest": moderate.BACKTEST}
+
+    @app.get("/api/cheap50/{symbol}")
+    def api_cheap50_plan(symbol: str):
+        import cheap50 as moderate
         if not symbol.isalpha() or len(symbol) > 6:
             raise HTTPException(400, "invalid symbol")
         return {"plan": moderate.plan(store, symbol)}

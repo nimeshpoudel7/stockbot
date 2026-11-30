@@ -73,7 +73,8 @@ class TestLeadersJob(unittest.TestCase):
 
     def test_pages(self):
         html = open("web/index.html").read()
-        self.assertIn('data-view="leaders"', html)
+        self.assertIn('data-view-panel="leaders"', html)
+        self.assertIn("['leaders', ", html)
         self.assertIn("Leaders 3 months", html)
         self.assertIn("/api/leaders3m", html)
         self.assertIn("leaders3m", open("web/stock.html").read())

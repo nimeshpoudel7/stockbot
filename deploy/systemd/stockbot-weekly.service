@@ -1,0 +1,11 @@
+[Unit]
+Description=Stockbot weekly report (strategy picks vs S&P 500, sent to the phone)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/stockbot
+ExecStart=/home/ubuntu/stockbot/.venv/bin/python -m weekly_report
+StandardOutput=append:/home/ubuntu/stockbot/logs/cron.log
+StandardError=append:/home/ubuntu/stockbot/logs/cron.log

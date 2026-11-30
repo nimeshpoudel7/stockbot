@@ -53,6 +53,7 @@ After editing: `sudo systemctl restart stockbot.service`.
 | Morning deep scan | Mon–Fri 08:00 ET | cron → `python -m scanner` — ranked BUY/SELL lists, one ntfy push |
 | Real-time watch | every 15 min | cron → `python -m scanner --watch` — script exits quietly outside 09:30–16:00 ET; instant ntfy on new setups |
 | Market-open bell | daily 09:30 ET | cron → `python -m market_open` — script exits quietly on weekends/holidays |
+| Weekly report | Fridays 16:30 ET | systemd timer `stockbot-weekly.timer` → `python -m weekly_report` — strategy picks vs the S&P 500, pushed to your phone. Install: `sudo cp deploy/systemd/stockbot-weekly.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now stockbot-weekly.timer`. Try it once with `python -m weekly_report --dry-run`. |
 | Keepalive | every 15 min | cron → `deploy/keepalive_vps.sh` — restarts the service only if it went down |
 
 The server's own timezone does not matter: every cron line pins

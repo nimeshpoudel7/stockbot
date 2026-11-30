@@ -113,7 +113,8 @@ class TestModerateIntegration(unittest.TestCase):
 
     def test_page_has_tab(self):
         html = open("web/index.html").read()
-        self.assertIn('data-view="moderate"', html)
+        self.assertIn('data-view-panel="moderate"', html)
+        self.assertIn("['moderate', ", html)
         self.assertIn("/api/moderate", html)
 
 

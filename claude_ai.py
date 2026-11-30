@@ -108,7 +108,7 @@ def _call(prompt: str, max_tokens: int = 700) -> str | None:
         return None
 
 
-def _ctx(data: dict, limit: int = 6000) -> str:
+def _ctx(data: dict, limit: int = 12000) -> str:
     s = json.dumps(data, default=str)
     return s if len(s) <= limit else s[:limit] + " …[truncated]"
 
@@ -134,8 +134,12 @@ def _ask_cached(kind: str, data: dict, prompt: str, ttl: int = CHAT_TTL,
 
 # ---- the seven features ---------------------------------------------------
 
+MAX_QUESTION = 1000
+
+
 def chat(question: str, context: dict) -> dict:
     """Free-form Q&A grounded in today's scanner/scorecard/watchlist."""
+    question = question[:MAX_QUESTION]
     return _ask_cached("chat", {"q": question, "c": context},
                        f"Question: {question}\n\nData from the user's own stock scanner:\n{_ctx(context)}")
 
@@ -198,6 +202,32 @@ def morning_briefing(scanner_data: dict) -> dict:
                        ttl=BRIEFING_TTL, max_tokens=900)
 
 
+def explain_plan(plan: dict) -> dict:
+    """Turn the day's action list into 3-5 plain sentences."""
+    return _ask_cached("plan", {"p": plan},
+                       f"Here is today's action list from the user's strategies. In 3-5 short "
+                       f"sentences say what to do today (buy / sell / nothing), why in one line "
+                       f"each, and one reminder about risk. Do not add stocks that are not in "
+                       f"the list. Data:\n{_ctx(plan)}", ttl=BRIEFING_TTL)
+
+
+def review_portfolio(check: dict) -> dict:
+    """Plain review of the user's holdings check."""
+    return _ask_cached("portfolio", {"c": check},
+                       f"Review this portfolio check in plain English, 4-7 short sentences: "
+                       f"what needs action now (sells due, safety exits), what is fine, and any "
+                       f"concentration risk. Only use the flags and numbers given. "
+                       f"Data:\n{_ctx(check)}", max_tokens=800)
+
+
+def weekly_summary(report: dict) -> dict:
+    """3 sentences on top of the weekly numbers."""
+    return _ask_cached("weekly", {"r": report},
+                       f"Write 3 short sentences summarising this week's strategy results vs "
+                       f"the S&P 500 for a phone notification. Plain words, no tables, no "
+                       f"predictions. Data:\n{_ctx(report)}", ttl=BRIEFING_TTL, max_tokens=300)
+
+
 # ---- natural-language alerts ----------------------------------------------
 # Claude path when configured; a rule-based parser otherwise, so the
 # "type it in English" box works even before the API key is added.
@@ -206,50 +236,73 @@ _ALERT_TYPES = {"price_above", "price_below", "day_pct_change", "rsi_14",
                 "volume_spike", "high_52w", "low_52w"}
 
 
+_NOT_TICKERS = {"ALERT", "ME", "IF", "WHEN", "NOTIFY", "TELL", "THE", "A", "AN", "IT",
+                "ITS", "IS", "DROPS", "DROP", "FALLS", "FALL", "RISES", "RISE", "MOVES",
+                "MOVE", "BELOW", "ABOVE", "UNDER", "OVER", "CROSSES", "HITS", "HIT", "GOES",
+                "UP", "DOWN", "TODAY", "RSI", "VOLUME", "WEEK", "HIGH", "LOW", "NEW",
+                "PERCENT", "SPIKES", "SPIKE", "TIMES", "AND", "OR", "TO", "ON", "AT", "BY"}
+
+
+def _symbol(text: str) -> str:
+    """Ticker from the request: 'NVDA', 'nvda', 'BRK.B' (keeps class shares)."""
+    words = re.findall(r"\b[A-Za-z]{1,5}(?:\.[A-Za-z])?\b", text)
+    caps = [w for w in words if w.isupper() and w.upper() not in _NOT_TICKERS]
+    if caps and not text.isupper():
+        return caps[0].upper()
+    m = re.search(r"\b(?:if|when)\s+([A-Za-z]{1,5}(?:\.[A-Za-z])?)\b", text, re.I)
+    if m and m.group(1).upper() not in _NOT_TICKERS:
+        return m.group(1).upper()
+    for w in words:
+        if w.upper() not in _NOT_TICKERS:
+            return w.upper()
+    return ""
+
+
 def parse_alert_rule_based(text: str) -> dict | None:
     """'alert me if NVDA drops below $180' -> an alert spec for /api/alerts.
-    Returns None when the text does not match a known pattern."""
+    Returns None when the text does not match a known pattern.
+
+    Order matters: 52-week, RSI, volume and % phrases are checked BEFORE
+    plain price targets, because the bare-number price regex would
+    otherwise read '52-week low' as $52, 'RSI above 70' as $70 or
+    'drops 10 percent' as $10."""
     t = text.lower()
-    # Ticker: an ALL-CAPS word in the original ("NVDA"), else the word
-    # after "if", else the first word that is not plain English.
-    stop = {"alert", "me", "if", "when", "notify", "tell", "the", "a", "an",
-            "drops", "drop", "falls", "fall", "rises", "rise", "moves", "move"}
-    symbol = ""
-    for w in re.findall(r"\b[A-Z]{2,6}\b", text):
-        if w not in ("IF",):
-            symbol = w
-            break
-    if not symbol:
-        m = re.search(r"\bif\s+([a-z]{1,6})\b", t)
-        if m:
-            symbol = m.group(1).upper()
-    if not symbol:
-        for w in re.findall(r"\b[a-z]{1,6}\b", t):
-            if w not in stop:
-                symbol = w.upper()
-                break
-    price = re.search(r"\$?\s*(\d+(?:\.\d+)?)", t)
-    pct = re.search(r"(\d+(?:\.\d+)?)\s*%", t)
+    symbol = _symbol(text)
     if not symbol:
         return None
-    # Check the % case FIRST: "drops 5%" must be a -5% day move, not a
-    # $5 price target. The bare-number price regex also matches the "5"
-    # in "5%", so the price branches below would swallow it otherwise.
-    if pct and ("move" in t or "up" in t or "down" in t or "drop" in t or "rise" in t or "fall" in t):
-        sign = -abs(float(pct.group(1))) if any(
-            w in t for w in ("down", "drop", "fall", "falls", "drops")) else abs(float(pct.group(1)))
-        return {"type": "day_pct_change", "symbol": symbol,
-                "params": {"pct": sign}}
-    if price and ("below" in t or "under" in t or "drops" in t or "falls" in t):
-        return {"type": "price_below", "symbol": symbol,
-                "params": {"target": float(price.group(1))}}
-    if price and ("above" in t or "over" in t or "rises" in t or "crosses" in t):
-        return {"type": "price_above", "symbol": symbol,
-                "params": {"target": float(price.group(1))}}
-    if "52" in t and "high" in t:
-        return {"type": "high_52w", "symbol": symbol, "params": {}}
-    if "52" in t and "low" in t:
-        return {"type": "low_52w", "symbol": symbol, "params": {}}
+    up_words = ("above", "over", "rises", "rise", "up", "crosses", "hits")
+    down_words = ("below", "under", "drops", "drop", "falls", "fall", "down")
+    has = lambda words: any(re.search(rf"\b{w}\b", t) for w in words)  # noqa: E731
+    if re.search(r"52[\s-]*w(?:ee)?k", t) or "52 week" in t:
+        if "high" in t:
+            return {"type": "high_52w", "symbol": symbol, "params": {}}
+        if "low" in t:
+            return {"type": "low_52w", "symbol": symbol, "params": {}}
+    if re.search(r"\brsi\b", t):
+        n = re.search(r"\brsi\b\D*?(\d+(?:\.\d+)?)", t)
+        level = float(n.group(1)) if n else None
+        if has(down_words) or "oversold" in t:
+            return {"type": "rsi_14", "symbol": symbol, "params": {"below": level or 30}}
+        return {"type": "rsi_14", "symbol": symbol, "params": {"above": level or 70}}
+    if "volume" in t:
+        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:x|times|×)", t)
+        return {"type": "volume_spike", "symbol": symbol,
+                "params": {"mult": float(m.group(1)) if m else 3.0, "lookback": 20}}
+    pct = re.search(r"(\d+(?:\.\d+)?)\s*(?:%|percent\b|pct\b)", t)
+    if pct:
+        val = abs(float(pct.group(1)))
+        out = {"type": "day_pct_change", "symbol": symbol,
+               "params": {"pct": -val if has(down_words) else val}}
+        if not has(down_words) and not has(up_words):
+            out["note"] = "Read as an UP move; say 'drops' or 'falls' for a down move."
+        return out
+    price = re.search(r"\$\s*(\d+(?:\.\d+)?)|(?<![\w.])(\d+(?:\.\d+)?)(?![\w%])", t)
+    if price:
+        target = float(price.group(1) or price.group(2))
+        if has(down_words):
+            return {"type": "price_below", "symbol": symbol, "params": {"target": target}}
+        if has(up_words):
+            return {"type": "price_above", "symbol": symbol, "params": {"target": target}}
     return None
 
 
@@ -259,7 +312,8 @@ def parse_alert(text: str) -> dict:
     if not is_configured():
         if rule:
             return {"configured": False, "spec": rule, "method": "rule-based",
-                    "note": "Parsed without Claude (no API key yet). Check the type/price before creating it."}
+                    "note": " ".join(x for x in (rule.pop("note", ""),
+                                                 "Parsed without Claude (no API key yet). Check the type/price before creating it.") if x)}
         return {"configured": False, "spec": None, "method": "rule-based",
                 "error": "I could not understand that. Try e.g. 'Alert me if NVDA drops below $180' or 'Alert me if AAPL moves 5% today'."}
     prompt = ("Convert this alert request into JSON only, no other text: "
